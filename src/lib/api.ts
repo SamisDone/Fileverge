@@ -1,0 +1,51 @@
+// Typed wrappers around the Tauri commands. The backend owns all comparison logic.
+import { Channel, invoke } from "@tauri-apps/api/core";
+import type { CommandError } from "../bindings/CommandError";
+import type { CompareOptions } from "../bindings/CompareOptions";
+import type { ComparisonEvent } from "../bindings/ComparisonEvent";
+import type { ComparisonType } from "../bindings/ComparisonType";
+import type { ResultPage } from "../bindings/ResultPage";
+import type { Side } from "../bindings/Side";
+
+function isCommandError(value: unknown): value is CommandError {
+  return typeof value === "object" && value !== null && "kind" in value && typeof value.kind === "string";
+}
+
+/** A structured error returned by a backend command. */
+export class CommandFailure extends Error {
+  constructor(readonly error: CommandError) {
+    super(error.kind);
+    this.name = "CommandFailure";
+  }
+}
+
+/** Rejects with a `CommandFailure`, or a plain `Error` if the IPC layer itself failed. */
+async function call<T>(command: string, args: Record<string, unknown>): Promise<T> {
+  try {
+    return await invoke<T>(command, args);
+  } catch (error) {
+    throw isCommandError(error) ? new CommandFailure(error) : new Error(String(error));
+  }
+}
+
+export const inspectLocation = (side: Side, path: string) =>
+  call<ComparisonType>("inspect_location", { side, path });
+
+/** Omitting `options` uses the engine defaults. */
+export function startComparison(
+  left: string,
+  right: string,
+  options: CompareOptions | null,
+  onEvent: (event: ComparisonEvent) => void,
+): Promise<string> {
+  const channel = new Channel<ComparisonEvent>();
+  channel.onmessage = onEvent;
+  return call<string>("start_comparison", { left, right, options, onEvent: channel });
+}
+
+export const cancelComparison = (id: string) => call<null>("cancel_comparison", { id });
+
+export const getResults = (id: string, offset: number, limit: number) =>
+  call<ResultPage>("get_results", { id, offset, limit });
+
+export const discardComparison = (id: string) => call<null>("discard_comparison", { id });

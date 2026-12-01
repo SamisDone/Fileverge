@@ -1,0 +1,81 @@
+//! Fileverge comparison engine.
+//!
+//! Read-only by construction: files are only ever opened for reading and nothing is written
+//! to either location. Pipeline: validate → scan both sides → pair by relative path →
+//! classify → verify same-size files by SHA-256 → derive the summary.
+
+mod cancel;
+mod compare;
+mod hash;
+mod io_problem;
+mod matching;
+mod model;
+mod scan;
+mod summary;
+mod validate;
+
+use std::path::{Path, PathBuf};
+use std::time::Instant;
+
+pub use cancel::CancelToken;
+pub use compare::{CompareOutput, MAX_CONCURRENCY, MODIFIED_TIME_TOLERANCE, compare_manifests};
+pub use hash::{Expected, HASH_BUFFER_BYTES, HashError, hash_file};
+pub use matching::{ROOT_DISPLAY_PATH, display_path};
+pub use model::*;
+pub use scan::{EntryProblem, Manifest, ScanError, ScannedEntry, scan_folder, scan_single_file};
+pub use validate::{SelectionError, inspect_location, validate_selection};
+
+/// Runs a full comparison. Only selection problems are returned as errors; anything that goes
+/// wrong after validation is reflected in the report's [`Outcome`] and records.
+pub fn run_comparison(
+    left: &Path,
+    right: &Path,
+    options: &CompareOptions,
+    cancel: &CancelToken,
+    progress: &(dyn Fn(Progress) + Sync),
+) -> Result<ComparisonReport, SelectionError> {
+    let comparison_type = validate_selection(left, right)?;
+    let started = Instant::now();
+    let finish = |outcome: Outcome, records: Vec<ResultRecord>, bytes_hashed: u64| ComparisonReport {
+        comparison_type,
+        left_root: left.display().to_string(),
+        right_root: right.display().to_string(),
+        options: options.clone(),
+        outcome,
+        summary: Summary::from_records(&records, bytes_hashed),
+        duration_ms: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+        records,
+    };
+
+    let manifests = match comparison_type {
+        ComparisonType::File => {
+            let name = left.file_name().map_or_else(|| left.to_path_buf(), PathBuf::from);
+            Ok((scan_single_file(left, &name), scan_single_file(right, &name)))
+        }
+        ComparisonType::Folder => {
+            scan_folder(left, Side::Left, cancel, progress).map_err(|e| (Side::Left, e)).and_then(|l| {
+                scan_folder(right, Side::Right, cancel, progress).map(|r| (l, r)).map_err(|e| (Side::Right, e))
+            })
+        }
+    };
+    let (left_manifest, right_manifest) = match manifests {
+        Ok(manifests) => manifests,
+        Err((_, ScanError::Cancelled)) => return Ok(finish(Outcome::Cancelled, Vec::new(), 0)),
+        Err((side, ScanError::RootUnreadable(error))) => {
+            let which = if side == Side::Left { "left" } else { "right" };
+            let message = format!("The {which} folder could not be read: {error}");
+            return Ok(finish(Outcome::Failed { message }, Vec::new(), 0));
+        }
+    };
+
+    let output =
+        compare_manifests(&left_manifest, &right_manifest, options.case_policy, options.concurrency, cancel, progress);
+    // Decided by the records, not the flag: a cancel that arrives after the last file was
+    // verified leaves nothing unverified, so the run really is complete.
+    let outcome = if output.records.iter().any(|r| r.reason == Reason::Cancelled) {
+        Outcome::Cancelled
+    } else {
+        Outcome::Completed
+    };
+    Ok(finish(outcome, output.records, output.bytes_hashed))
+}

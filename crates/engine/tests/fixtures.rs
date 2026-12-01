@@ -1,0 +1,430 @@
+//! End-to-end classification tests against real temporary folders (PRD §18.1, §18.4).
+//! Every expected status is spelled out explicitly.
+
+use std::collections::BTreeMap;
+use std::fs::{self, File};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
+
+use fileverge_engine::*;
+use tempfile::TempDir;
+
+struct Fixture {
+    left: TempDir,
+    right: TempDir,
+}
+
+impl Fixture {
+    fn new() -> Self {
+        Self { left: tempfile::tempdir().unwrap(), right: tempfile::tempdir().unwrap() }
+    }
+
+    fn root(&self, side: Side) -> &Path {
+        match side {
+            Side::Left => self.left.path(),
+            Side::Right => self.right.path(),
+        }
+    }
+
+    fn write(&self, side: Side, relative: &str, contents: &[u8]) -> PathBuf {
+        let path = self.root(side).join(relative);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, contents).unwrap();
+        path
+    }
+
+    fn both(&self, relative: &str, contents: &[u8]) {
+        self.write(Side::Left, relative, contents);
+        self.write(Side::Right, relative, contents);
+    }
+
+    fn mkdir(&self, side: Side, relative: &str) {
+        fs::create_dir_all(self.root(side).join(relative)).unwrap();
+    }
+
+    fn run(&self) -> ComparisonReport {
+        self.run_with(&CompareOptions::default(), &CancelToken::new(), &|_| {})
+    }
+
+    fn run_with(
+        &self,
+        options: &CompareOptions,
+        cancel: &CancelToken,
+        progress: &(dyn Fn(Progress) + Sync),
+    ) -> ComparisonReport {
+        let report = run_comparison(self.left.path(), self.right.path(), options, cancel, progress).unwrap();
+        assert_invariants(&report);
+        report
+    }
+}
+
+/// Properties that must hold for every report, whatever the input.
+fn assert_invariants(report: &ComparisonReport) {
+    assert_eq!(report.summary, Summary::from_records(&report.records, report.summary.bytes_hashed));
+    for record in &report.records {
+        let hash = |e: &Option<EntryInfo>| e.as_ref().and_then(|e| e.sha256.clone());
+        if record.status == ComparisonStatus::Identical {
+            // Nothing is identical unless both sides were fully hashed and matched.
+            assert!(hash(&record.left).is_some(), "{record:?}");
+            assert_eq!(hash(&record.left), hash(&record.right), "{record:?}");
+            assert_eq!(record.reason, Reason::ContentVerified);
+        }
+        if record.reason == Reason::Cancelled {
+            assert_eq!(record.status, ComparisonStatus::UnableToCompare);
+            assert!(matches!(report.outcome, Outcome::Cancelled));
+        }
+    }
+}
+
+fn by_path(report: &ComparisonReport) -> BTreeMap<&str, (ComparisonStatus, &Reason)> {
+    report.records.iter().map(|r| (r.relative_path.as_str(), (r.status, &r.reason))).collect()
+}
+
+fn record<'a>(report: &'a ComparisonReport, path: &str) -> &'a ResultRecord {
+    report.records.iter().find(|r| r.relative_path == path).unwrap_or_else(|| panic!("no record for {path}"))
+}
+
+fn set_modified(path: &Path, time: SystemTime) {
+    File::options().write(true).open(path).unwrap().set_modified(time).unwrap();
+}
+
+use ComparisonStatus::*;
+
+#[test]
+fn classifies_the_standard_fixture() {
+    let f = Fixture::new();
+    f.both("same.txt", b"hello");
+    f.both("empty.txt", b"");
+    f.write(Side::Left, "same_size.txt", b"aaaa");
+    f.write(Side::Right, "same_size.txt", b"aaab");
+    f.write(Side::Left, "size.txt", b"a");
+    f.write(Side::Right, "size.txt", b"ab");
+    f.write(Side::Left, "only_left.txt", b"x");
+    f.write(Side::Right, "only_right.txt", b"x");
+    f.both("nested/deep/x/y/file.bin", &[0, 1, 2, 255]);
+    f.both("dup/a/name.txt", b"one");
+    f.write(Side::Left, "dup/b/name.txt", b"two");
+    f.write(Side::Right, "dup/b/name.txt", b"TWO");
+    f.both("résumé ✓/日本語.txt", "ünïcødé".as_bytes());
+    f.write(Side::Left, "thing", b"a file");
+    f.write(Side::Right, "thing/inner.txt", b"in a folder");
+    f.mkdir(Side::Left, "empty_dir_left");
+    f.mkdir(Side::Left, "shared_empty_dir");
+    f.mkdir(Side::Right, "shared_empty_dir");
+
+    let report = f.run();
+    assert_eq!(report.outcome, Outcome::Completed);
+    assert_eq!(report.comparison_type, ComparisonType::Folder);
+
+    let expected: BTreeMap<&str, (ComparisonStatus, Reason)> = [
+        ("dup/a/name.txt", (Identical, Reason::ContentVerified)),
+        ("dup/b/name.txt", (Different, Reason::ContentDiffers)),
+        ("empty.txt", (Identical, Reason::ContentVerified)),
+        ("empty_dir_left", (OnlyLeft, Reason::Missing)),
+        ("nested/deep/x/y/file.bin", (Identical, Reason::ContentVerified)),
+        ("only_left.txt", (OnlyLeft, Reason::Missing)),
+        ("only_right.txt", (OnlyRight, Reason::Missing)),
+        ("résumé ✓/日本語.txt", (Identical, Reason::ContentVerified)),
+        ("same.txt", (Identical, Reason::ContentVerified)),
+        ("same_size.txt", (Different, Reason::ContentDiffers)),
+        ("size.txt", (Different, Reason::SizeDiffers)),
+        ("thing", (Different, Reason::KindDiffers)),
+        ("thing/inner.txt", (OnlyRight, Reason::Missing)),
+    ]
+    .into_iter()
+    .collect();
+    let actual: BTreeMap<&str, (ComparisonStatus, Reason)> =
+        by_path(&report).into_iter().map(|(p, (s, r))| (p, (s, r.clone()))).collect();
+    assert_eq!(actual, expected);
+
+    assert_eq!(
+        report.summary,
+        Summary {
+            files_examined: 12,
+            identical: 5,
+            different: 4,
+            only_left: 1,
+            only_right: 2,
+            unable_to_compare: 0,
+            skipped: 0,
+            identical_with_metadata_differences: 0,
+            folders_only_left: 1,
+            folders_only_right: 0,
+            folders_unreadable: 0,
+            // Hashed: same(5)+same_size(4)+file.bin(4)+dup/a(3)+dup/b(3)+unicode, both sides each.
+            bytes_hashed: 2 * (5 + 4 + 4 + 3 + 3 + "ünïcødé".len() as u64),
+        }
+    );
+
+    // Sizes differ, so no hashing happened and no hash is claimed.
+    let size = record(&report, "size.txt");
+    assert!(size.left.as_ref().unwrap().sha256.is_none() && size.right.as_ref().unwrap().sha256.is_none());
+    assert_eq!(
+        record(&report, "empty.txt").left.as_ref().unwrap().sha256.as_deref(),
+        Some("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
+    );
+}
+
+#[test]
+fn same_content_with_different_modification_times_is_identical_with_a_note() {
+    let f = Fixture::new();
+    let now = SystemTime::now();
+    set_modified(&f.write(Side::Left, "far.txt", b"same"), now);
+    set_modified(&f.write(Side::Right, "far.txt", b"same"), now - Duration::from_secs(3600));
+    set_modified(&f.write(Side::Left, "near.txt", b"same"), now);
+    set_modified(&f.write(Side::Right, "near.txt", b"same"), now - Duration::from_secs(1));
+
+    let report = f.run();
+    let far = record(&report, "far.txt");
+    assert_eq!(far.status, Identical);
+    assert_eq!(far.notes, vec![Note::ModifiedTimeDiffers]);
+    // Within the FAT32 two-second tolerance.
+    assert!(record(&report, "near.txt").notes.is_empty());
+    assert_eq!(report.summary.identical_with_metadata_differences, 1);
+}
+
+#[test]
+fn compares_two_individual_files() {
+    let f = Fixture::new();
+    let a = f.write(Side::Left, "a.txt", b"content");
+    let b = f.write(Side::Right, "b.txt", b"content");
+    let c = f.write(Side::Right, "c.txt", b"CONTENT");
+    let run = |l: &Path, r: &Path| {
+        let report = run_comparison(l, r, &CompareOptions::default(), &CancelToken::new(), &|_| {}).unwrap();
+        assert_invariants(&report);
+        report
+    };
+
+    let same = run(&a, &b);
+    assert_eq!(same.comparison_type, ComparisonType::File);
+    assert_eq!(by_path(&same), BTreeMap::from([("a.txt", (Identical, &Reason::ContentVerified))]));
+
+    let different = run(&a, &c);
+    assert_eq!(by_path(&different), BTreeMap::from([("a.txt", (Different, &Reason::ContentDiffers))]));
+}
+
+#[test]
+fn rejects_invalid_selections() {
+    let f = Fixture::new();
+    let file = f.write(Side::Left, "a.txt", b"x");
+    let folder = f.right.path();
+    let missing = f.left.path().join("missing");
+    let check = |l: &Path, r: &Path| validate_selection(l, r);
+
+    assert_eq!(check(&file, folder), Err(SelectionError::KindMismatch));
+    assert_eq!(check(folder, folder), Err(SelectionError::SamePath));
+    assert_eq!(check(&missing, folder), Err(SelectionError::NotFound { side: Side::Left }));
+    assert_eq!(check(folder, Path::new("relative/path")), Err(SelectionError::NotAbsolute { side: Side::Right }));
+    assert_eq!(check(Path::new(""), folder), Err(SelectionError::Empty { side: Side::Left }));
+    assert_eq!(check(f.left.path(), folder), Ok(ComparisonType::Folder));
+}
+
+#[test]
+fn case_insensitive_policy_matches_names_differing_only_in_case() {
+    let f = Fixture::new();
+    f.write(Side::Left, "Photos/IMG.JPG", b"pixels");
+    f.write(Side::Right, "photos/img.jpg", b"pixels");
+    let options = CompareOptions { case_policy: CasePolicy::Insensitive, ..CompareOptions::default() };
+    let report = f.run_with(&options, &CancelToken::new(), &|_| {});
+    let photo = record(&report, "Photos/IMG.JPG");
+    assert_eq!(photo.status, Identical);
+    assert_eq!(photo.notes, vec![Note::NameCaseDiffers { right_name: "photos/img.jpg".into() }]);
+
+    let sensitive = CompareOptions { case_policy: CasePolicy::Sensitive, ..CompareOptions::default() };
+    let report = f.run_with(&sensitive, &CancelToken::new(), &|_| {});
+    assert_eq!(report.summary.only_left, 1);
+    assert_eq!(report.summary.only_right, 1);
+    assert_eq!(report.summary.folders_only_left, 1);
+    assert_eq!(report.summary.folders_only_right, 1);
+}
+
+#[test]
+fn a_file_that_changes_after_scanning_is_never_verified() {
+    let f = Fixture::new();
+    let left_file = f.write(Side::Left, "growing.log", b"line 1\n");
+    f.write(Side::Right, "growing.log", b"line 1\n");
+    let cancel = CancelToken::new();
+    let left = scan_folder(f.left.path(), Side::Left, &cancel, &|_| {}).unwrap();
+    let right = scan_folder(f.right.path(), Side::Right, &cancel, &|_| {}).unwrap();
+
+    // Same length, different bytes, and a new timestamp: only the metadata check can catch it.
+    fs::write(&left_file, b"line 2\n").unwrap();
+    set_modified(&left_file, SystemTime::now() + Duration::from_secs(60));
+
+    let output = compare_manifests(&left, &right, CasePolicy::Sensitive, 2, &cancel, &|_| {});
+    assert_eq!(output.records.len(), 1);
+    assert_eq!(output.records[0].status, UnableToCompare);
+    assert_eq!(output.records[0].reason, Reason::ChangedDuringComparison { side: Side::Left });
+}
+
+#[test]
+fn cancelling_before_start_produces_an_empty_cancelled_report() {
+    let f = Fixture::new();
+    f.both("a.txt", b"a");
+    let cancel = CancelToken::new();
+    cancel.cancel();
+    let report = f.run_with(&CompareOptions::default(), &cancel, &|_| {});
+    assert_eq!(report.outcome, Outcome::Cancelled);
+    assert!(report.records.is_empty());
+}
+
+#[test]
+fn cancelling_during_hashing_leaves_unchecked_files_unverified() {
+    let f = Fixture::new();
+    let big = vec![42u8; 2 * HASH_BUFFER_BYTES];
+    for i in 0..6 {
+        f.both(&format!("big{i}.bin"), &big);
+    }
+    f.write(Side::Left, "only.txt", b"x");
+
+    let cancel = CancelToken::new();
+    let options = CompareOptions { concurrency: 1, ..CompareOptions::default() };
+    let on_progress = |p: Progress| {
+        if let Progress::Comparing { bytes_done, .. } = p
+            && bytes_done > 0
+        {
+            cancel.cancel();
+        }
+    };
+    let report = f.run_with(&options, &cancel, &on_progress);
+
+    assert_eq!(report.outcome, Outcome::Cancelled);
+    assert_eq!(report.summary.identical, 0);
+    assert_eq!(report.summary.unable_to_compare, 6);
+    // Presence was established before hashing, so it is still reported.
+    assert_eq!(report.summary.only_left, 1);
+    assert!(report.summary.bytes_hashed < 12 * big.len() as u64);
+}
+
+#[test]
+fn comparison_never_modifies_either_location() {
+    let f = Fixture::new();
+    let snapshot = |root: &Path| -> Vec<(PathBuf, Vec<u8>, SystemTime)> {
+        let mut files = Vec::new();
+        let mut pending = vec![root.to_path_buf()];
+        while let Some(dir) = pending.pop() {
+            for entry in fs::read_dir(dir).unwrap() {
+                let path = entry.unwrap().path();
+                let metadata = fs::metadata(&path).unwrap();
+                if metadata.is_dir() {
+                    pending.push(path);
+                } else {
+                    files.push((path.clone(), fs::read(&path).unwrap(), metadata.modified().unwrap()));
+                }
+            }
+        }
+        files.sort();
+        files
+    };
+    f.both("a/b.txt", b"same");
+    f.write(Side::Left, "c.txt", b"left");
+    f.write(Side::Right, "c.txt", b"rite");
+    let before = (snapshot(f.left.path()), snapshot(f.right.path()));
+    f.run();
+    assert_eq!(before, (snapshot(f.left.path()), snapshot(f.right.path())));
+}
+
+#[cfg(windows)]
+#[test]
+fn a_file_locked_by_another_program_is_unable_to_compare() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let f = Fixture::new();
+    let locked = f.write(Side::Left, "locked.db", b"data");
+    f.write(Side::Right, "locked.db", b"data");
+    // Share mode 0: no other handle may open the file while this one is alive.
+    let _guard = File::options().read(true).share_mode(0).open(&locked).unwrap();
+
+    let report = f.run();
+    let r = record(&report, "locked.db");
+    assert_eq!(r.status, UnableToCompare);
+    assert!(
+        matches!(r.reason, Reason::Io { side: Side::Left, problem: IoProblem::InUse, .. }),
+        "unexpected reason {:?}",
+        r.reason
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn unreadable_files_and_folders_are_unable_to_compare() {
+    use std::os::unix::fs::PermissionsExt;
+    let f = Fixture::new();
+    let secret = f.write(Side::Left, "secret.txt", b"data");
+    f.write(Side::Right, "secret.txt", b"data");
+    f.write(Side::Left, "private/inner.txt", b"x");
+    f.write(Side::Right, "private/inner.txt", b"x");
+    fs::set_permissions(&secret, fs::Permissions::from_mode(0o000)).unwrap();
+    let private = f.left.path().join("private");
+    fs::set_permissions(&private, fs::Permissions::from_mode(0o000)).unwrap();
+    if fs::read(&secret).is_ok() {
+        eprintln!("skipping: running with privileges that ignore file permissions");
+        fs::set_permissions(&private, fs::Permissions::from_mode(0o755)).unwrap();
+        return;
+    }
+
+    let report = f.run();
+    fs::set_permissions(&private, fs::Permissions::from_mode(0o755)).unwrap();
+
+    assert!(matches!(
+        record(&report, "secret.txt").reason,
+        Reason::Io { side: Side::Left, problem: IoProblem::PermissionDenied, .. }
+    ));
+    assert!(matches!(record(&report, "private").reason, Reason::FolderUnreadable { side: Side::Left, .. }));
+    // The right side's file inside it cannot be called "only right": the left was never listed.
+    assert!(matches!(record(&report, "private/inner.txt").reason, Reason::FolderUnreadable { side: Side::Left, .. }));
+    assert_eq!(report.summary.folders_unreadable, 1);
+    assert_eq!(report.summary.unable_to_compare, 2);
+}
+
+#[test]
+fn symbolic_links_are_reported_and_never_followed() {
+    let f = Fixture::new();
+    f.both("target.txt", b"real");
+    f.mkdir(Side::Left, "loop");
+    let made = make_symlink(&f.left.path().join("target.txt"), &f.left.path().join("link.txt"), false)
+        .and_then(|_| make_symlink(f.left.path(), &f.left.path().join("loop/back"), true))
+        .and_then(|_| make_symlink(&f.right.path().join("target.txt"), &f.right.path().join("link.txt"), false));
+    if let Err(error) = made {
+        eprintln!("skipping: cannot create symbolic links here ({error})");
+        return;
+    }
+    f.mkdir(Side::Right, "loop");
+
+    let report = f.run();
+    assert_eq!(by_path(&report).get("link.txt"), Some(&(Skipped, &Reason::Symlink)));
+    // A link back to the root would loop forever if followed.
+    assert_eq!(by_path(&report).get("loop/back"), Some(&(Skipped, &Reason::Symlink)));
+    assert_eq!(report.summary.skipped, 2);
+    assert_eq!(report.summary.identical, 1);
+}
+
+fn make_symlink(target: &Path, link: &Path, is_dir: bool) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        let _ = is_dir;
+        std::os::unix::fs::symlink(target, link)
+    }
+    #[cfg(windows)]
+    {
+        // Needs Developer Mode or administrator rights; the test is skipped without them.
+        if is_dir {
+            std::os::windows::fs::symlink_dir(target, link)
+        } else {
+            std::os::windows::fs::symlink_file(target, link)
+        }
+    }
+}
+
+#[test]
+fn reasons_serialise_in_the_shape_the_frontend_expects() {
+    let reason = Reason::Io { side: Side::Left, problem: IoProblem::PermissionDenied, message: "denied".into() };
+    assert_eq!(
+        serde_json::to_value(&reason).unwrap(),
+        serde_json::json!({ "kind": "io", "side": "left", "problem": "permissionDenied", "message": "denied" })
+    );
+    let note = Note::NameCaseDiffers { right_name: "a.txt".into() };
+    assert_eq!(
+        serde_json::to_value(&note).unwrap(),
+        serde_json::json!({ "kind": "nameCaseDiffers", "rightName": "a.txt" })
+    );
+}

@@ -1,0 +1,102 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens. Light and dark are tuned separately rather than inverted (PRD §9.6).
+ * Status hues: identical green, different amber, one-side blue, unable red, neutral grey (PRD §9.4).
+ */
+:root {
+  color-scheme: light;
+  --bg: #f4f5f6;
+  --panel: #ffffff;
+  --sunken: #eceef0;
+  --line: #d9dce0;
+  --line-strong: #c3c8ce;
+  --text: #1b1f24;
+  --text-muted: #59616b;
+  --accent: #2c5a8c;
+  --accent-text: #ffffff;
+  --focus: #3b78c4;
+
+  --identical: #237a46;
+  --different: #94600b;
+  --one-side: #2a62a8;
+  --unable: #b42a2a;
+  --neutral: #68707a;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #15181c;
+    --panel: #1c2025;
+    --sunken: #121417;
+    --line: #2c3239;
+    --line-strong: #3b434c;
+    --text: #e4e7eb;
+    --text-muted: #9aa3ad;
+    --accent: #4f87c7;
+    --accent-text: #0d1116;
+    --focus: #6aa2e0;
+
+    --identical: #5cbf85;
+    --different: #e0a645;
+    --one-side: #6ea6e8;
+    --unable: #ec7a7a;
+    --neutral: #959ea8;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-sunken: var(--sunken);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-text: var(--text);
+  --color-muted: var(--text-muted);
+  --color-accent: var(--accent);
+  --color-accent-text: var(--accent-text);
+  --color-focus: var(--focus);
+  --color-identical: var(--identical);
+  --color-different: var(--different);
+  --color-one-side: var(--one-side);
+  --color-unable: var(--unable);
+  --color-neutral: var(--neutral);
+
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, Ubuntu, Cantarell, "Noto Sans", sans-serif;
+  --font-mono: "Cascadia Mono", Consolas, "DejaVu Sans Mono", "Liberation Mono", ui-monospace, monospace;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  /* Desktop app: text is selectable where it matters (paths), not across the chrome. */
+  user-select: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.selectable {
+  user-select: text;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
