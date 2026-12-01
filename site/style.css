@@ -227,6 +227,21 @@ kbd {
 .button.primary:hover {
   background: var(--accent-hover);
 }
+/* Pressing a button gives direct feedback: a short scale, interruptible because it is a transition. */
+.button,
+.copy {
+  transition: transform 120ms ease-out;
+}
+.button:active,
+.copy:active {
+  transform: scale(0.96);
+}
+@media (prefers-reduced-motion: reduce) {
+  .button,
+  .copy {
+    transition: none;
+  }
+}
 
 /* Screenshots: the app's window, shown as it is. */
 .shot {
