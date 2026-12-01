@@ -8,8 +8,16 @@ import type { Summary } from "./Summary";
 /**
  * Everything a finished (or stopped) comparison produced.
  */
-export type ComparisonReport = { comparisonType: ComparisonType, leftRoot: string, rightRoot: string, options: CompareOptions, outcome: Outcome, summary: Summary, durationMs: number, 
-/**
- * Sorted by relative path.
- */
-records: Array<ResultRecord>, };
+export type ComparisonReport = {
+  comparisonType: ComparisonType;
+  leftRoot: string;
+  rightRoot: string;
+  options: CompareOptions;
+  outcome: Outcome;
+  summary: Summary;
+  durationMs: number;
+  /**
+   * Sorted by relative path.
+   */
+  records: Array<ResultRecord>;
+};

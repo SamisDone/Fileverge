@@ -1,32 +1,24 @@
 import { open } from "@tauri-apps/plugin-dialog";
 import type { Ref } from "react";
-import type { ComparisonType } from "../bindings/ComparisonType";
 import type { Side } from "../bindings/Side";
-
-export interface Location {
-  path: string;
-  /** What the path turned out to be, once inspected. */
-  kind: ComparisonType | null;
-  error: string | null;
-}
-
-export const EMPTY_LOCATION: Location = { path: "", kind: null, error: null };
+import { baseName } from "../lib/format";
+import type { Location } from "../lib/useLocations";
 
 interface Props {
   side: Side;
   location: Location;
   dropActive: boolean;
-  disabled: boolean;
   onChange: (path: string) => void;
   ref?: Ref<HTMLDivElement>;
 }
 
-const buttonClass =
-  "h-7 rounded border border-line-strong bg-panel px-2.5 text-text hover:bg-sunken disabled:opacity-50";
+const buttonClass = "h-7 rounded border border-line-strong bg-panel px-2.5 text-text hover:bg-sunken";
 
-export function LocationField({ side, location, dropActive, disabled, onChange, ref }: Props) {
+/** One side of the selection: a drop target with a path field and browse buttons. */
+export function LocationField({ side, location, dropActive, onChange, ref }: Props) {
   const label = side === "left" ? "Left" : "Right";
   const inputId = `location-${side}`;
+  const hasPath = location.path.trim() !== "";
 
   async function browse(directory: boolean) {
     const picked = await open({
@@ -40,39 +32,53 @@ export function LocationField({ side, location, dropActive, disabled, onChange, 
   return (
     <div
       ref={ref}
-      className={`min-w-0 rounded border p-2.5 ${dropActive ? "border-focus bg-sunken" : "border-line bg-panel"}`}
+      className={`flex min-w-0 flex-col rounded-md border p-3 ${
+        dropActive ? "border-focus bg-sunken" : "border-line bg-panel"
+      }`}
     >
-      <div className="mb-1.5 flex items-center justify-between">
+      <div className="flex items-baseline justify-between gap-2">
         <label htmlFor={inputId} className="font-semibold">
           {label}
         </label>
         <span className="text-muted">
-          {location.kind === null ? "" : location.kind === "folder" ? "Folder" : "File"}
+          {location.kind === "folder" ? "Folder" : location.kind === "file" ? "File" : ""}
         </span>
       </div>
+
+      {/* Fixed height so the layout does not jump as a location is chosen or cleared. */}
+      <div className="flex h-16 min-w-0 flex-col justify-center">
+        {hasPath ? (
+          <p className="truncate text-[15px] font-semibold" title={location.path}>
+            {baseName(location.path)}
+          </p>
+        ) : (
+          <p className="text-muted">Drop a folder or file here, or browse.</p>
+        )}
+      </div>
+
       <input
         id={inputId}
         value={location.path}
-        disabled={disabled}
         onChange={(e) => {
           onChange(e.target.value);
         }}
-        placeholder="Browse, paste a path, or drop a file or folder here"
+        placeholder="Full path"
         spellCheck={false}
+        aria-invalid={location.error !== null}
+        aria-describedby={location.error !== null ? `${inputId}-error` : undefined}
         className="selectable h-7 w-full rounded border border-line bg-sunken px-2 font-mono text-[12px] text-text placeholder:font-sans placeholder:text-muted"
       />
       <div className="mt-2 flex items-center gap-1.5">
-        <button type="button" className={buttonClass} disabled={disabled} onClick={() => void browse(true)}>
+        <button type="button" className={buttonClass} onClick={() => void browse(true)}>
           Folder…
         </button>
-        <button type="button" className={buttonClass} disabled={disabled} onClick={() => void browse(false)}>
+        <button type="button" className={buttonClass} onClick={() => void browse(false)}>
           File…
         </button>
-        {location.path !== "" && (
+        {hasPath && (
           <button
             type="button"
-            className="ml-auto h-7 px-2 text-muted hover:text-text disabled:opacity-50"
-            disabled={disabled}
+            className="ml-auto h-7 px-2 text-muted hover:text-text"
             onClick={() => {
               onChange("");
             }}
@@ -81,11 +87,9 @@ export function LocationField({ side, location, dropActive, disabled, onChange, 
           </button>
         )}
       </div>
-      {location.error !== null && (
-        <p role="alert" className="mt-1.5 text-unable">
-          {location.error}
-        </p>
-      )}
+      <p id={`${inputId}-error`} role="alert" className="mt-1.5 min-h-[1.45em] text-unable">
+        {location.error}
+      </p>
     </div>
   );
 }

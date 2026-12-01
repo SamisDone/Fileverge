@@ -3,8 +3,9 @@
 Compare two files or two folders and find out whether they really match. Fileverge is local-first and
 read-only: it never modifies, moves or deletes anything in the locations it compares.
 
-> Status: Phase 1 (foundation). The comparison engine is complete and tested; the interface is an interim
-> single screen. See [PRD.md](PRD.md) for the full product plan. Branding (name and logo) is pending
+> Status: Phase 2 (comparison workspace). Compare two folders or files, then sort, search, filter and
+> inspect the results. Side-by-side text diffs (Phase 3), and reports, history and presets (Phase 4), are
+> not built yet. See [PRD.md](PRD.md) for the full product plan. Branding (name and logo) is pending
 > review; the app icon is a neutral placeholder.
 
 ## Development
@@ -46,9 +47,12 @@ crates/engine     Comparison engine. No Tauri dependency; all comparison logic l
   hash.rs         Streaming SHA-256 that rejects files changed since the scan or during the read.
   compare.rs      Classifies pairs and verifies same-size files with a bounded pool of workers.
   summary.rs      Counts, always derived from the records.
+  query.rs        Filters, searches and sorts a finished report into an index list for display.
 src-tauri         Thin command layer: validation, a thread per comparison, throttled progress events
-                  over a channel, paged result retrieval. Comparisons are kept in memory for now.
+                  over a channel, paged queries over results, "show in folder" and copy to clipboard.
+                  Comparisons are kept in memory for now.
 src               React + Tailwind interface. Displays and coordinates; performs no comparison logic.
+                  The results table is virtualised and fetches only the pages it shows.
 src/bindings      TypeScript types generated from Rust by ts-rs. Do not edit by hand.
 ```
 
@@ -77,4 +81,8 @@ parent folder, or the run was cancelled before the file was checked.
 - **Cancellation** leaves unchecked files as Unable to compare and marks the run Cancelled.
 - **Unicode normalisation** is not applied: names that look alike but are encoded differently (NFC vs NFD)
   are treated as different paths.
+- **Results queries** run in Rust. The latest view of a comparison (filter, search, sort) is cached, so
+  scrolling fetches pages without re-sorting. Missing sizes and times sort last in either direction.
+- **Clipboard and "show in folder"** are called from Rust only; the web view has no clipboard,
+  filesystem or shell permissions.
 - The bundle identifier `app.fileverge.desktop` is provisional until the name is reviewed.

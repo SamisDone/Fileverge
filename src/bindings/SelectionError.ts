@@ -2,4 +2,11 @@
 import type { IoProblem } from "./IoProblem";
 import type { Side } from "./Side";
 
-export type SelectionError = { "kind": "empty", side: Side, } | { "kind": "notAbsolute", side: Side, } | { "kind": "notFound", side: Side, } | { "kind": "unreadable", side: Side, problem: IoProblem, message: string, } | { "kind": "unsupported", side: Side, } | { "kind": "kindMismatch" } | { "kind": "samePath" };
+export type SelectionError =
+  | { kind: "empty"; side: Side }
+  | { kind: "notAbsolute"; side: Side }
+  | { kind: "notFound"; side: Side }
+  | { kind: "unreadable"; side: Side; problem: IoProblem; message: string }
+  | { kind: "unsupported"; side: Side }
+  | { kind: "kindMismatch" }
+  | { kind: "samePath" };

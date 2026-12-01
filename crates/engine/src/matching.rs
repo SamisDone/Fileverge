@@ -4,9 +4,9 @@
 //! apply the case policy. Names are never lowercased for display.
 
 use std::collections::{BTreeMap, HashMap};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use crate::model::{CasePolicy, EntryKind, Note, Side};
+use crate::model::{CasePolicy, ComparisonReport, ComparisonType, EntryKind, Note, Side};
 use crate::scan::{EntryProblem, Manifest, ScannedEntry};
 
 /// Key used for the selected folder itself (e.g. when its listing was incomplete).
@@ -30,6 +30,37 @@ pub struct Pair<'a> {
 /// `/`-separated relative path for display and reports. Non-UTF-8 bytes are replaced.
 pub fn display_path(relative: &Path) -> String {
     relative.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/")
+}
+
+impl ComparisonReport {
+    /// Full path of a record's entry on one side, or `None` if that side has no entry. Rebuilt
+    /// from the selected location and the `/`-separated display path (the inverse of [`display_path`]),
+    /// using the right side's own spelling when it differs only in case. Names that were not valid
+    /// Unicode were replaced for display, so their rebuilt paths will not exist.
+    pub fn entry_path(&self, index: usize, side: Side) -> Option<PathBuf> {
+        let record = self.records.get(index)?;
+        let (root, entry) = match side {
+            Side::Left => (&self.left_root, &record.left),
+            Side::Right => (&self.right_root, &record.right),
+        };
+        entry.as_ref()?;
+        let root = PathBuf::from(root);
+        if self.comparison_type == ComparisonType::File {
+            return Some(root);
+        }
+        let right_spelling = record.notes.iter().find_map(|note| match note {
+            Note::NameCaseDiffers { right_name } => Some(right_name.as_str()),
+            _ => None,
+        });
+        let relative = match (side, right_spelling) {
+            (Side::Right, Some(spelling)) => spelling,
+            _ => record.relative_path.as_str(),
+        };
+        if relative == ROOT_DISPLAY_PATH {
+            return Some(root);
+        }
+        Some(relative.split('/').fold(root, |path, part| path.join(part)))
+    }
 }
 
 pub fn match_key(display: &str, policy: CasePolicy) -> String {
@@ -189,8 +220,8 @@ fn ancestor_keys(key: &str) -> impl Iterator<Item = &str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::{CompareOptions, ComparisonStatus, EntryInfo, Outcome, Reason, ResultRecord, Summary};
     use std::collections::HashSet;
-    use std::path::PathBuf;
 
     fn unique_keys(pairs: &[Pair<'_>]) -> HashSet<String> {
         pairs.iter().map(|p| p.key.clone()).collect()
@@ -202,6 +233,65 @@ mod tests {
 
     fn manifest(paths: &[&str]) -> Manifest {
         Manifest { entries: paths.iter().map(|p| file(p)).collect(), ..Default::default() }
+    }
+
+    fn report(comparison_type: ComparisonType, records: Vec<ResultRecord>) -> ComparisonReport {
+        let summary = Summary::from_records(&records, 0);
+        ComparisonReport {
+            comparison_type,
+            left_root: PathBuf::from("L").join("root").display().to_string(),
+            right_root: PathBuf::from("R").display().to_string(),
+            options: CompareOptions::default(),
+            outcome: Outcome::Completed,
+            summary,
+            duration_ms: 0,
+            records,
+        }
+    }
+
+    fn present() -> Option<EntryInfo> {
+        Some(EntryInfo { kind: EntryKind::File, size: Some(1), modified_ms: None, sha256: None })
+    }
+
+    fn result(path: &str, left: Option<EntryInfo>, right: Option<EntryInfo>, notes: Vec<Note>) -> ResultRecord {
+        ResultRecord {
+            relative_path: path.into(),
+            status: ComparisonStatus::Identical,
+            reason: Reason::ContentVerified,
+            notes,
+            left,
+            right,
+        }
+    }
+
+    #[test]
+    fn entry_path_rebuilds_full_paths_per_side() {
+        let records = vec![
+            result("a/b.txt", present(), present(), Vec::new()),
+            result(
+                "Docs/Read.md",
+                present(),
+                present(),
+                vec![Note::NameCaseDiffers { right_name: "docs/read.md".into() }],
+            ),
+            result("only-left.txt", present(), None, Vec::new()),
+            result(ROOT_DISPLAY_PATH, present(), None, Vec::new()),
+        ];
+        let report = report(ComparisonType::Folder, records);
+        let left_root = PathBuf::from("L").join("root");
+        assert_eq!(report.entry_path(0, Side::Left), Some(left_root.join("a").join("b.txt")));
+        assert_eq!(report.entry_path(0, Side::Right), Some(PathBuf::from("R").join("a").join("b.txt")));
+        assert_eq!(report.entry_path(1, Side::Left), Some(left_root.join("Docs").join("Read.md")));
+        assert_eq!(report.entry_path(1, Side::Right), Some(PathBuf::from("R").join("docs").join("read.md")));
+        assert_eq!(report.entry_path(2, Side::Right), None);
+        assert_eq!(report.entry_path(3, Side::Left), Some(left_root));
+        assert_eq!(report.entry_path(99, Side::Left), None);
+    }
+
+    #[test]
+    fn entry_path_of_a_file_comparison_is_the_selected_file() {
+        let report = report(ComparisonType::File, vec![result("b.txt", present(), present(), Vec::new())]);
+        assert_eq!(report.entry_path(0, Side::Right), Some(PathBuf::from("R")));
     }
 
     #[test]

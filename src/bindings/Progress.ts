@@ -4,4 +4,13 @@ import type { Side } from "./Side";
 /**
  * Progress updates. Emitted often; consumers should throttle.
  */
-export type Progress = { "stage": "scanning", side: Side, entriesFound: number, } | { "stage": "comparing", filesDone: number, filesTotal: number, bytesDone: number, bytesTotal: number, currentPath: string | null, };
+export type Progress =
+  | { stage: "scanning"; side: Side; entriesFound: number }
+  | {
+      stage: "comparing";
+      filesDone: number;
+      filesTotal: number;
+      bytesDone: number;
+      bytesTotal: number;
+      currentPath: string | null;
+    };

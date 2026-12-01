@@ -5,6 +5,7 @@ import type { CompareOptions } from "../bindings/CompareOptions";
 import type { ComparisonEvent } from "../bindings/ComparisonEvent";
 import type { ComparisonType } from "../bindings/ComparisonType";
 import type { ResultPage } from "../bindings/ResultPage";
+import type { ResultQuery } from "../bindings/ResultQuery";
 import type { Side } from "../bindings/Side";
 
 function isCommandError(value: unknown): value is CommandError {
@@ -45,7 +46,13 @@ export function startComparison(
 
 export const cancelComparison = (id: string) => call<null>("cancel_comparison", { id });
 
-export const getResults = (id: string, offset: number, limit: number) =>
-  call<ResultPage>("get_results", { id, offset, limit });
+export const queryResults = (id: string, query: ResultQuery, offset: number, limit: number) =>
+  call<ResultPage>("query_results", { id, query, offset, limit });
+
+/** Opens the system file manager with the entry selected. */
+export const revealEntry = (id: string, index: number, side: Side) =>
+  call<null>("reveal_entry", { id, index, side });
+
+export const copyText = (text: string) => call<null>("copy_text", { text });
 
 export const discardComparison = (id: string) => call<null>("discard_comparison", { id });

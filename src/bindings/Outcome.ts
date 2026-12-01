@@ -3,4 +3,4 @@
 /**
  * Whether a run finished. Anything but `Completed` means the results are partial.
  */
-export type Outcome = { "kind": "completed" } | { "kind": "cancelled" } | { "kind": "failed", message: string, };
+export type Outcome = { kind: "completed" } | { kind: "cancelled" } | { kind: "failed"; message: string };

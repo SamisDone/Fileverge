@@ -7,8 +7,14 @@ import type { Reason } from "./Reason";
 /**
  * The comparison result for one relative path (PRD §13 ComparisonResult).
  */
-export type ResultRecord = { 
-/**
- * Relative path with `/` separators, as spelled on the left (or right, if only there).
- */
-relativePath: string, status: ComparisonStatus, reason: Reason, notes: Array<Note>, left: EntryInfo | null, right: EntryInfo | null, };
+export type ResultRecord = {
+  /**
+   * Relative path with `/` separators, as spelled on the left (or right, if only there).
+   */
+  relativePath: string;
+  status: ComparisonStatus;
+  reason: Reason;
+  notes: Array<Note>;
+  left: EntryInfo | null;
+  right: EntryInfo | null;
+};

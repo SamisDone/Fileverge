@@ -4,16 +4,18 @@ import type { EntryKind } from "./EntryKind";
 /**
  * What was observed about one side of a record.
  */
-export type EntryInfo = { kind: EntryKind, 
-/**
- * Size in bytes. Only set for regular files.
- */
-size: number | null, 
-/**
- * Modification time in milliseconds since the Unix epoch.
- */
-modifiedMs: number | null, 
-/**
- * Lowercase hex SHA-256. Only set when hashing completed.
- */
-sha256: string | null, };
+export type EntryInfo = {
+  kind: EntryKind;
+  /**
+   * Size in bytes. Only set for regular files.
+   */
+  size: number | null;
+  /**
+   * Modification time in milliseconds since the Unix epoch.
+   */
+  modifiedMs: number | null;
+  /**
+   * Lowercase hex SHA-256. Only set when hashing completed.
+   */
+  sha256: string | null;
+};

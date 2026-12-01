@@ -99,6 +99,10 @@ export function describeError(error: unknown): string {
       return "This comparison is no longer available.";
     case "stillRunning":
       return "The comparison is still running.";
+    case "noEntry":
+      return "That side has no file or folder for this result.";
+    case "system":
+      return commandError.message;
     case "internal":
       return `Something went wrong: ${commandError.message}`;
   }

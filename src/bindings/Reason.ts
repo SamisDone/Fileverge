@@ -5,4 +5,16 @@ import type { Side } from "./Side";
 /**
  * Explains a record's status. The frontend turns these into sentences.
  */
-export type Reason = { "kind": "contentVerified" } | { "kind": "sizeDiffers" } | { "kind": "contentDiffers" } | { "kind": "kindDiffers" } | { "kind": "missing" } | { "kind": "io", side: Side, problem: IoProblem, message: string, } | { "kind": "folderUnreadable", side: Side, problem: IoProblem, message: string, } | { "kind": "changedDuringComparison", side: Side, } | { "kind": "caseCollision", side: Side, } | { "kind": "cancelled" } | { "kind": "symlink" } | { "kind": "specialEntry" };
+export type Reason =
+  | { kind: "contentVerified" }
+  | { kind: "sizeDiffers" }
+  | { kind: "contentDiffers" }
+  | { kind: "kindDiffers" }
+  | { kind: "missing" }
+  | { kind: "io"; side: Side; problem: IoProblem; message: string }
+  | { kind: "folderUnreadable"; side: Side; problem: IoProblem; message: string }
+  | { kind: "changedDuringComparison"; side: Side }
+  | { kind: "caseCollision"; side: Side }
+  | { kind: "cancelled" }
+  | { kind: "symlink" }
+  | { kind: "specialEntry" };

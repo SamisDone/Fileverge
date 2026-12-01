@@ -5,4 +5,14 @@ import type { Progress } from "./Progress";
 import type { SelectionError } from "./SelectionError";
 import type { Summary } from "./Summary";
 
-export type ComparisonEvent = { "event": "progress", progress: Progress, } | { "event": "finished", comparisonType: ComparisonType, outcome: Outcome, summary: Summary, durationMs: number, recordCount: number, } | { "event": "rejected", error: SelectionError, };
+export type ComparisonEvent =
+  | { event: "progress"; progress: Progress }
+  | {
+      event: "finished";
+      comparisonType: ComparisonType;
+      outcome: Outcome;
+      summary: Summary;
+      durationMs: number;
+      recordCount: number;
+    }
+  | { event: "rejected"; error: SelectionError };

@@ -3,4 +3,7 @@
 /**
  * Extra observations that do not change the status.
  */
-export type Note = { "kind": "modifiedTimeDiffers" } | { "kind": "nameCaseDiffers", rightName: string, } | { "kind": "caseOnlyCounterpart", otherPath: string, };
+export type Note =
+  | { kind: "modifiedTimeDiffers" }
+  | { kind: "nameCaseDiffers"; rightName: string }
+  | { kind: "caseOnlyCounterpart"; otherPath: string };

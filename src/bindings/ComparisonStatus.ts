@@ -3,4 +3,5 @@
 /**
  * The outcome for one relative path (PRD FR-04).
  */
-export type ComparisonStatus = "identical" | "different" | "onlyLeft" | "onlyRight" | "unableToCompare" | "skipped";
+export type ComparisonStatus =
+  "identical" | "different" | "onlyLeft" | "onlyRight" | "unableToCompare" | "skipped";

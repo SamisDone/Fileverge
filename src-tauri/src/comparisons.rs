@@ -3,11 +3,32 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use fileverge_engine::{CancelToken, ComparisonReport};
+use fileverge_engine::{CancelToken, ComparisonReport, ResultQuery, ResultView};
 
 enum Entry {
     Running(CancelToken),
-    Finished(Arc<ComparisonReport>),
+    Finished(Arc<Finished>),
+}
+
+/// A finished comparison and the most recent view of it. Scrolling fetches many pages of the same
+/// view, so it is computed once per query rather than once per page.
+pub struct Finished {
+    pub report: ComparisonReport,
+    view: Mutex<Option<(ResultQuery, Arc<ResultView>)>>,
+}
+
+impl Finished {
+    pub fn view(&self, query: &ResultQuery) -> Arc<ResultView> {
+        let mut cached = self.view.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some((cached_query, view)) = cached.as_ref()
+            && cached_query == query
+        {
+            return Arc::clone(view);
+        }
+        let view = Arc::new(ResultView::new(&self.report.records, query));
+        *cached = Some((query.clone(), Arc::clone(&view)));
+        view
+    }
 }
 
 #[derive(Clone, Default)]
@@ -16,7 +37,7 @@ pub struct Comparisons(Arc<Mutex<HashMap<String, Entry>>>);
 pub enum Lookup {
     Unknown,
     Running,
-    Finished(Arc<ComparisonReport>),
+    Finished(Arc<Finished>),
 }
 
 impl Comparisons {
@@ -34,7 +55,7 @@ impl Comparisons {
         let mut entries = self.entries();
         // If the comparison was discarded while running, drop the report rather than resurrect it.
         if entries.contains_key(id) {
-            entries.insert(id.to_owned(), Entry::Finished(Arc::new(report)));
+            entries.insert(id.to_owned(), Entry::Finished(Arc::new(Finished { report, view: Mutex::default() })));
         }
     }
 

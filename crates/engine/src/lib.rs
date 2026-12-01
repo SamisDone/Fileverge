@@ -10,6 +10,7 @@ mod hash;
 mod io_problem;
 mod matching;
 mod model;
+mod query;
 mod scan;
 mod summary;
 mod validate;
@@ -22,6 +23,7 @@ pub use compare::{CompareOutput, MAX_CONCURRENCY, MODIFIED_TIME_TOLERANCE, compa
 pub use hash::{Expected, HASH_BUFFER_BYTES, HashError, hash_file};
 pub use matching::{ROOT_DISPLAY_PATH, display_path};
 pub use model::*;
+pub use query::{ResultQuery, ResultView, SortDirection, SortKey, StatusCounts};
 pub use scan::{EntryProblem, Manifest, ScanError, ScannedEntry, scan_folder, scan_single_file};
 pub use validate::{SelectionError, inspect_location, validate_selection};
 

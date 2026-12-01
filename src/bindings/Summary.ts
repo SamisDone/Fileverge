@@ -3,20 +3,29 @@
 /**
  * Counts derived from the result records (PRD FR-05). Never maintained separately.
  */
-export type Summary = { 
-/**
- * File-level records (everything that is not a folder-only record).
- */
-filesExamined: number, identical: number, different: number, onlyLeft: number, onlyRight: number, unableToCompare: number, skipped: number, 
-/**
- * Identical files whose modification times differ.
- */
-identicalWithMetadataDifferences: number, foldersOnlyLeft: number, foldersOnlyRight: number, 
-/**
- * Folders whose contents could not be listed; files inside them are not counted anywhere.
- */
-foldersUnreadable: number, 
-/**
- * Bytes read while hashing.
- */
-bytesHashed: number, };
+export type Summary = {
+  /**
+   * File-level records (everything that is not a folder-only record).
+   */
+  filesExamined: number;
+  identical: number;
+  different: number;
+  onlyLeft: number;
+  onlyRight: number;
+  unableToCompare: number;
+  skipped: number;
+  /**
+   * Identical files whose modification times differ.
+   */
+  identicalWithMetadataDifferences: number;
+  foldersOnlyLeft: number;
+  foldersOnlyRight: number;
+  /**
+   * Folders whose contents could not be listed; files inside them are not counted anywhere.
+   */
+  foldersUnreadable: number;
+  /**
+   * Bytes read while hashing.
+   */
+  bytesHashed: number;
+};

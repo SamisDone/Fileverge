@@ -16,6 +16,7 @@
   --accent: #2c5a8c;
   --accent-text: #ffffff;
   --focus: #3b78c4;
+  --selected: #dce7f3;
 
   --identical: #237a46;
   --different: #94600b;
@@ -37,6 +38,7 @@
     --accent: #4f87c7;
     --accent-text: #0d1116;
     --focus: #6aa2e0;
+    --selected: #1f3247;
 
     --identical: #5cbf85;
     --different: #e0a645;
@@ -57,6 +59,7 @@
   --color-accent: var(--accent);
   --color-accent-text: var(--accent-text);
   --color-focus: var(--focus);
+  --color-selected: var(--selected);
   --color-identical: var(--identical);
   --color-different: var(--different);
   --color-one-side: var(--one-side);

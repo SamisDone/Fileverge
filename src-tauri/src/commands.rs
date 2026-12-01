@@ -5,15 +5,19 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+use std::sync::Arc;
+
 use fileverge_engine::{
-    CancelToken, CompareOptions, ComparisonType, Outcome, Progress, ResultRecord, SelectionError, Side, Summary,
+    CancelToken, CompareOptions, ComparisonType, Outcome, Progress, ResultQuery, ResultRecord, SelectionError, Side,
+    StatusCounts, Summary,
 };
 use serde::Serialize;
-use tauri::State;
 use tauri::ipc::Channel;
+use tauri::{AppHandle, State};
+use tauri_plugin_clipboard_manager::ClipboardExt;
 use ts_rs::TS;
 
-use crate::comparisons::{Comparisons, Lookup};
+use crate::comparisons::{Comparisons, Finished, Lookup};
 
 /// Progress events are sent at most this often; the engine reports far more frequently.
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(80);
@@ -23,10 +27,20 @@ const MAX_PAGE_SIZE: u32 = 1000;
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 #[ts(export)]
 pub enum CommandError {
-    Selection { error: SelectionError },
+    Selection {
+        error: SelectionError,
+    },
     UnknownComparison,
     StillRunning,
-    Internal { message: String },
+    /// The result has no entry on the requested side.
+    NoEntry,
+    /// The operating system refused an action (opening a folder, using the clipboard).
+    System {
+        message: String,
+    },
+    Internal {
+        message: String,
+    },
 }
 
 impl From<SelectionError> for CommandError {
@@ -56,12 +70,27 @@ pub enum ComparisonEvent {
     },
 }
 
+/// One displayed result. `index` identifies the record within its comparison.
+#[derive(Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ResultRow {
+    pub index: u32,
+    pub record: ResultRecord,
+    /// Full paths of the entries, where present.
+    pub left_path: Option<String>,
+    pub right_path: Option<String>,
+}
+
 #[derive(Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct ResultPage {
+    /// Results matching the query.
     pub total: u32,
-    pub records: Vec<ResultRecord>,
+    /// Per-status counts matching the search, regardless of the status filter.
+    pub counts: StatusCounts,
+    pub rows: Vec<ResultRow>,
 }
 
 async fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Result<T, CommandError> {
@@ -143,23 +172,66 @@ pub fn cancel_comparison(comparisons: State<'_, Comparisons>, id: String) -> Res
     if comparisons.cancel(&id) { Ok(()) } else { Err(CommandError::UnknownComparison) }
 }
 
-/// Returns one page of a finished comparison's records, in relative-path order.
+fn finished(comparisons: &Comparisons, id: &str) -> Result<Arc<Finished>, CommandError> {
+    match comparisons.get(id) {
+        Lookup::Unknown => Err(CommandError::UnknownComparison),
+        Lookup::Running => Err(CommandError::StillRunning),
+        Lookup::Finished(finished) => Ok(finished),
+    }
+}
+
+/// Returns one page of a finished comparison's results, filtered, searched and sorted by `query`.
 #[tauri::command]
-pub fn get_results(
+pub async fn query_results(
     comparisons: State<'_, Comparisons>,
     id: String,
+    query: ResultQuery,
     offset: u32,
     limit: u32,
 ) -> Result<ResultPage, CommandError> {
-    let report = match comparisons.get(&id) {
-        Lookup::Unknown => return Err(CommandError::UnknownComparison),
-        Lookup::Running => return Err(CommandError::StillRunning),
-        Lookup::Finished(report) => report,
-    };
-    let total = report.records.len();
-    let start = (offset as usize).min(total);
-    let end = start.saturating_add(limit.clamp(1, MAX_PAGE_SIZE) as usize).min(total);
-    Ok(ResultPage { total: u32::try_from(total).unwrap_or(u32::MAX), records: report.records[start..end].to_vec() })
+    let finished = finished(&comparisons, &id)?;
+    blocking(move || {
+        let view = finished.view(&query);
+        let report = &finished.report;
+        let path = |index: usize, side| report.entry_path(index, side).map(|p| p.display().to_string());
+        let total = view.indices.len();
+        let start = (offset as usize).min(total);
+        let end = start.saturating_add(limit.clamp(1, MAX_PAGE_SIZE) as usize).min(total);
+        let rows = view.indices[start..end]
+            .iter()
+            .map(|&index| {
+                let i = index as usize;
+                ResultRow {
+                    index,
+                    record: report.records[i].clone(),
+                    left_path: path(i, Side::Left),
+                    right_path: path(i, Side::Right),
+                }
+            })
+            .collect();
+        ResultPage { total: u32::try_from(total).unwrap_or(u32::MAX), counts: view.counts.clone(), rows }
+    })
+    .await
+}
+
+/// Opens the system file manager with the entry selected. Read-only: nothing is launched or changed.
+#[tauri::command]
+pub async fn reveal_entry(
+    comparisons: State<'_, Comparisons>,
+    id: String,
+    index: u32,
+    side: Side,
+) -> Result<(), CommandError> {
+    let finished = finished(&comparisons, &id)?;
+    let path = finished.report.entry_path(index as usize, side).ok_or(CommandError::NoEntry)?;
+    blocking(move || tauri_plugin_opener::reveal_item_in_dir(path))
+        .await?
+        .map_err(|e| CommandError::System { message: e.to_string() })
+}
+
+#[tauri::command]
+pub fn copy_text(app: AppHandle, text: String) -> Result<(), CommandError> {
+    app.clipboard().write_text(text).map_err(|e| CommandError::System { message: e.to_string() })
 }
 
 #[tauri::command]
