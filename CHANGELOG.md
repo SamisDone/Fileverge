@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 — unreleased
+## 0.1.0 — 2026-12-01
 
 The first public version: compare two files or two folders and find out whether they really match.
 Windows 10 and 11, and Linux (x86-64).
