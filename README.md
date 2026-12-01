@@ -3,10 +3,11 @@
 Compare two files or two folders and find out whether they really match. Fileverge is local-first and
 read-only: it never modifies, moves or deletes anything in the locations it compares.
 
-> Status: Phase 3 (file inspection). Compare two folders or files, sort, search and filter the results,
-> and open any differing file to see a side-by-side text diff or a byte-level binary summary. Reports,
-> history and presets (Phase 4) are not built yet. See [PRD.md](PRD.md) for the full product plan. Branding (name and logo) is pending
-> review; the app icon is a neutral placeholder.
+> Status: Phase 4 (reports and history). Compare two folders or files with a preset and exclusion rules,
+> sort, search and filter the results, open any differing file to see how it differs, export CSV and HTML
+> reports, and reopen or repeat past comparisons from history. Release preparation (Phase 5) is next. See
+> [PRD.md](PRD.md) for the full product plan. Branding (name and logo) is pending review; the app icon is
+> a neutral placeholder.
 
 ## Development
 
@@ -45,15 +46,21 @@ crates/engine     Comparison engine. No Tauri dependency; all comparison logic l
   scan.rs         Recursive, read-only listing. Never follows symbolic links.
   matching.rs     Pairs entries by relative path under the case policy; path normalisation lives here.
   hash.rs         Streaming SHA-256 that rejects files changed since the scan or during the read.
+  exclude.rs      Exclusion rules: parsing and matching relative paths under the case policy.
   compare.rs      Classifies pairs and verifies same-size files with a bounded pool of workers.
   summary.rs      Counts, always derived from the records.
   query.rs        Filters, searches and sorts a finished report into an index list for display.
   inspect.rs      Explains one differing file pair on demand: text detection, line diff with changed
                   segments, or the offset where binary contents part ways.
+  describe.rs     Every sentence explaining a result, and the verdict for a whole comparison. The
+                  interface and the reports both use these, so a report says what the screen said.
+  report.rs       CSV and self-contained HTML reports.
 src-tauri         Thin command layer: validation, a thread per comparison, throttled progress events
                   over a channel, paged queries over results, file inspection (one at a time, cancelled
-                  when the user moves on), "show in folder" and copy to clipboard.
-                  Comparisons are kept in memory for now.
+                  when the user moves on), "show in folder", copy to clipboard and report export.
+  store.rs        SQLite file in the app data folder: settings, and history with each comparison's
+                  result records (never file contents). The newest N comparisons are kept.
+  settings.rs     Saved preferences, tidied and range-checked before they are stored.
 src               React + Tailwind interface. Displays and coordinates; performs no comparison logic.
                   The results table and the text diff are virtualised; the table fetches only the
                   pages it shows.
@@ -91,6 +98,43 @@ view straight away. Esc goes back to the results; Alt+Down and Alt+Up move betwe
 - **Inspection reads the files again.** If either file's size or modification time no longer matches the
   comparison, the view refuses to show it and asks for the comparison to be run again, so stored results
   are never presented as the current state of the disk. Reading is cancelled when the user moves on.
+
+### Presets and exclusion rules
+
+A preset says what the comparison is for. **General** compares everything. **Backup verification** treats
+the left side as the original and the right as the backup: files missing from the backup make it fail,
+files only in the backup are listed but do not. **Developer project** starts with `.git/`,
+`node_modules/`, `dist/`, `build/`, `.next/` and `coverage/` excluded. Every preset verifies content the
+same way; each has its own exclusion rules, edited in Settings and shown before every comparison.
+
+- `name` matches a file or folder with that name anywhere; `name/` matches folders only.
+- `*` and `?` are wildcards within a name (`*.log`, `~$*`).
+- A rule with a `/` inside is anchored at the compared folder (`docs/build`, `/target`); there, `**` is any
+  number of folders (`src/**/*.snap`).
+- `\` reads as `/`, blank lines are ignored, and names follow the comparison's letter-case policy, so an
+  entry is excluded on both sides or on neither. Folder comparisons only.
+- **Nothing is excluded silently.** Each excluded file or folder is a result with status **Excluded** and
+  the rule that matched; an excluded folder is listed once and never entered. Excluded items are counted
+  separately and never as "examined", and a verdict that says everything matches also says how many items
+  were excluded.
+
+### Reports and history
+
+- **Export** (Ctrl+S for HTML) writes a CSV or HTML report of the whole comparison, whatever filter is on
+  screen. Reports use the same sentences as the interface, state the preset, letter-case policy and
+  exclusion rules, and mark cancelled or failed comparisons as incomplete, in the file name as well.
+- **HTML reports** are a single file with no scripts or external resources, readable in any browser, in
+  light or dark, and in print. Identical files are listed in a collapsed section, or only counted if
+  Settings says so. Times are in the time zone of the computer that wrote the report, which it states.
+- **CSV reports** are UTF-8 with a byte order mark (so spreadsheet programs read non-English names), CRLF
+  line breaks and RFC 3339 timestamps with their offset. Text that a spreadsheet would run as a formula
+  (starting with `=`, `+`, `-`, `@`) gets a leading apostrophe.
+- **Reports are never written inside a compared folder.** That would change the folder being verified;
+  the export is refused with an explanation.
+- **History** keeps every comparison that finished, was cancelled or failed, with its results, in a
+  local SQLite database. Opening one shows its results with a notice that they are saved results, not
+  the current state of the disk; inspecting a file still refuses if the file has changed since. **Compare
+  again** repeats it with its original preset and rules, so the two runs are comparable.
 
 ### Decisions worth knowing
 

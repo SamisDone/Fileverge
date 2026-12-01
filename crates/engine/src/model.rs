@@ -44,6 +44,8 @@ pub enum ComparisonStatus {
     UnableToCompare,
     /// Deliberately not compared (symbolic links, special files).
     Skipped,
+    /// Matched an exclusion rule, so not compared. A folder's contents are not listed at all.
+    Excluded,
 }
 
 /// Why an I/O operation failed, reduced to the cases a person can act on.
@@ -88,6 +90,8 @@ pub enum Reason {
     Symlink,
     /// Skipped: special filesystem entry (socket, FIFO, device, ...).
     SpecialEntry,
+    /// Excluded: matched this exclusion rule (as the user wrote it).
+    Excluded { rule: String },
 }
 
 /// Extra observations that do not change the status.
@@ -166,18 +170,38 @@ impl CasePolicy {
     }
 }
 
+/// What the comparison is for (PRD §7). The engine verifies content the same way for every
+/// preset; presets choose the default exclusions and how the outcome is worded.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum Preset {
+    General,
+    /// The left side is the original and the right side is the backup.
+    Backup,
+    Developer,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct CompareOptions {
+    pub preset: Preset,
     pub case_policy: CasePolicy,
     /// Maximum number of file pairs hashed at the same time. Clamped to 1..=16.
     pub concurrency: u32,
+    /// Exclusion rules (see [`crate::ExclusionRules`]). Folder comparisons only.
+    pub exclusions: Vec<String>,
 }
 
 impl Default for CompareOptions {
     fn default() -> Self {
-        Self { case_policy: CasePolicy::platform_default(), concurrency: 4 }
+        Self {
+            preset: Preset::General,
+            case_policy: CasePolicy::platform_default(),
+            concurrency: 4,
+            exclusions: Vec::new(),
+        }
     }
 }
 
@@ -204,6 +228,9 @@ pub struct Summary {
     pub only_right: u32,
     pub unable_to_compare: u32,
     pub skipped: u32,
+    /// Files and folders matched by an exclusion rule. Neither is counted in `files_examined`.
+    pub excluded_files: u32,
+    pub excluded_folders: u32,
     /// Identical files whose modification times differ.
     pub identical_with_metadata_differences: u32,
     pub folders_only_left: u32,
@@ -224,6 +251,9 @@ pub struct ComparisonReport {
     pub left_root: String,
     pub right_root: String,
     pub options: CompareOptions,
+    /// When the comparison started, in milliseconds since the Unix epoch.
+    #[ts(type = "number")]
+    pub started_at_ms: i64,
     pub outcome: Outcome,
     pub summary: Summary,
     #[ts(type = "number")]

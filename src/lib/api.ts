@@ -3,10 +3,15 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import type { CommandError } from "../bindings/CommandError";
 import type { CompareOptions } from "../bindings/CompareOptions";
 import type { ComparisonEvent } from "../bindings/ComparisonEvent";
+import type { ComparisonInfo } from "../bindings/ComparisonInfo";
 import type { ComparisonType } from "../bindings/ComparisonType";
+import type { HistoryList } from "../bindings/HistoryList";
 import type { Inspection } from "../bindings/Inspection";
+import type { LoadedSettings } from "../bindings/LoadedSettings";
+import type { ReportFormat } from "../bindings/ReportFormat";
 import type { ResultPage } from "../bindings/ResultPage";
 import type { ResultQuery } from "../bindings/ResultQuery";
+import type { Settings } from "../bindings/Settings";
 import type { Side } from "../bindings/Side";
 
 function isCommandError(value: unknown): value is CommandError {
@@ -33,11 +38,11 @@ async function call<T>(command: string, args: Record<string, unknown>): Promise<
 export const inspectLocation = (side: Side, path: string) =>
   call<ComparisonType>("inspect_location", { side, path });
 
-/** Omitting `options` uses the engine defaults. */
+/** Returns the comparison id, which is also its id in history. */
 export function startComparison(
   left: string,
   right: string,
-  options: CompareOptions | null,
+  options: CompareOptions,
   onEvent: (event: ComparisonEvent) => void,
 ): Promise<string> {
   const channel = new Channel<ComparisonEvent>();
@@ -64,3 +69,22 @@ export const cancelInspection = (ticket: number) => call<null>("cancel_inspectio
 export const copyText = (text: string) => call<null>("copy_text", { text });
 
 export const discardComparison = (id: string) => call<null>("discard_comparison", { id });
+
+/** The saved settings, or the defaults with the reason the saved ones could not be used. */
+export const getSettings = () => call<LoadedSettings>("get_settings", {});
+
+/** Resolves with the settings as stored: rules tidied, numbers in range. */
+export const saveSettings = (settings: Settings) => call<Settings>("save_settings", { settings });
+
+export const listHistory = () => call<HistoryList>("list_history", {});
+
+/** Loads a saved comparison's results so they can be browsed and exported. */
+export const openHistory = (id: string) => call<ComparisonInfo>("open_history", { id });
+
+export const deleteHistory = (id: string) => call<null>("delete_history", { id });
+
+export const clearHistory = () => call<null>("clear_history", {});
+
+/** Writes a report of a finished comparison to a path the user chose. */
+export const exportReport = (id: string, format: ReportFormat, path: string) =>
+  call<null>("export_report", { id, format, path });

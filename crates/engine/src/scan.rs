@@ -6,6 +6,8 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use crate::cancel::CancelToken;
+use crate::exclude::ExclusionRules;
+use crate::matching::display_path;
 use crate::model::{EntryKind, IoProblem, Progress, Side};
 
 /// A failure recorded against one entry. The rest of the scan carries on.
@@ -31,6 +33,8 @@ pub struct ScannedEntry {
     pub modified: Option<SystemTime>,
     /// For folders: their contents could not be (fully) listed. For other entries: metadata was unreadable.
     pub problem: Option<EntryProblem>,
+    /// The exclusion rule this entry matched. An excluded folder's contents are not listed.
+    pub excluded_by: Option<String>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -58,10 +62,12 @@ pub enum ScanError {
     RootUnreadable(io::Error),
 }
 
-/// Lists every entry below `root` without following symbolic links (PRD §16.1).
+/// Lists every entry below `root` without following symbolic links (PRD §16.1). Entries matching
+/// `exclusions` are recorded as excluded and, if they are folders, not entered.
 pub fn scan_folder(
     root: &Path,
     side: Side,
+    exclusions: &ExclusionRules,
     cancel: &CancelToken,
     progress: &(dyn Fn(Progress) + Sync),
 ) -> Result<Manifest, ScanError> {
@@ -101,8 +107,12 @@ pub fn scan_folder(
                     continue;
                 }
             };
-            let entry = describe_entry(&dir_entry, dir_relative.join(dir_entry.file_name()));
-            if entry.kind == EntryKind::Directory {
+            let mut entry = describe_entry(&dir_entry, dir_relative.join(dir_entry.file_name()));
+            if !exclusions.is_empty() {
+                let is_folder = entry.kind == EntryKind::Directory;
+                entry.excluded_by = exclusions.matching(&display_path(&entry.relative), is_folder).map(str::to_owned);
+            }
+            if entry.kind == EntryKind::Directory && entry.excluded_by.is_none() {
                 pending.push((entry.relative.clone(), Some(entries.len())));
             }
             entries.push(entry);
@@ -124,6 +134,7 @@ pub fn scan_single_file(path: &Path, name: &Path) -> Manifest {
             size: metadata.len(),
             modified: metadata.modified().ok(),
             problem: None,
+            excluded_by: None,
         },
         Err(error) => ScannedEntry {
             relative: name,
@@ -131,6 +142,7 @@ pub fn scan_single_file(path: &Path, name: &Path) -> Manifest {
             size: 0,
             modified: None,
             problem: Some(EntryProblem::from_io(&error)),
+            excluded_by: None,
         },
     };
     Manifest { root: path.to_path_buf(), entries: vec![entry], root_problem: None, single_file: true }
@@ -143,6 +155,7 @@ fn describe_entry(dir_entry: &DirEntry, relative: PathBuf) -> ScannedEntry {
         size: 0,
         modified: None,
         problem: Some(EntryProblem::from_io(error)),
+        excluded_by: None,
     };
     // Neither call follows symbolic links.
     let kind = match dir_entry.file_type() {
@@ -150,7 +163,7 @@ fn describe_entry(dir_entry: &DirEntry, relative: PathBuf) -> ScannedEntry {
         Err(error) => return unknown(&error),
     };
     if kind != EntryKind::File {
-        return ScannedEntry { relative, kind, size: 0, modified: None, problem: None };
+        return ScannedEntry { relative, kind, size: 0, modified: None, problem: None, excluded_by: None };
     }
     match dir_entry.metadata() {
         Ok(metadata) => file_entry(relative, &metadata),
@@ -165,6 +178,7 @@ fn file_entry(relative: PathBuf, metadata: &Metadata) -> ScannedEntry {
         size: metadata.len(),
         modified: metadata.modified().ok(),
         problem: None,
+        excluded_by: None,
     }
 }
 

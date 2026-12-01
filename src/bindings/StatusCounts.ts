@@ -11,4 +11,5 @@ export type StatusCounts = {
   onlyRight: number;
   unableToCompare: number;
   skipped: number;
+  excluded: number;
 };

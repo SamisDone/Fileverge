@@ -2,7 +2,7 @@ import type { EntryInfo } from "../bindings/EntryInfo";
 import type { EntryKind } from "../bindings/EntryKind";
 import type { ResultRow } from "../bindings/ResultRow";
 import type { Side } from "../bindings/Side";
-import { STATUS, describeNote, describeReason } from "../lib/describe";
+import { STATUS } from "../lib/describe";
 import { formatExactBytes, formatTimestamp } from "../lib/format";
 import { isFolder, splitPath } from "./ResultTable";
 import { StatusIcon, toneClass } from "./StatusIcon";
@@ -71,7 +71,12 @@ function RowDetails({
   const { name, folder } = splitPath(record.relativePath);
   const sameHash =
     record.left?.sha256 != null && record.right?.sha256 != null && record.left.sha256 === record.right.sha256;
-  const noHash = record.reason.kind === "sizeDiffers" ? "Not needed: the sizes differ" : "Not computed";
+  const noHash =
+    record.reason.kind === "sizeDiffers"
+      ? "Not needed: the sizes differ"
+      : record.status === "excluded"
+        ? "Not computed: excluded by a rule"
+        : "Not computed";
 
   return (
     <div className="min-h-0 flex-1 overflow-auto p-3">
@@ -85,14 +90,14 @@ function RowDetails({
         <StatusIcon tone={tone} side={record.status === "onlyRight" ? "right" : "left"} />
         {label}
       </p>
-      <p className="mt-0.5">{describeReason(record.reason, record.status)}</p>
+      <p className="mt-0.5">{row.reasonText}</p>
       {record.reason.kind === "io" || record.reason.kind === "folderUnreadable" ? (
         <p className="selectable mt-0.5 text-muted">System message: {record.reason.message}</p>
       ) : null}
-      {record.notes.length > 0 && (
+      {row.noteTexts.length > 0 && (
         <ul className="mt-1.5 list-disc pl-5 text-muted">
-          {record.notes.map((note, i) => (
-            <li key={i}>{describeNote(note)}</li>
+          {row.noteTexts.map((note, i) => (
+            <li key={i}>{note}</li>
           ))}
         </ul>
       )}

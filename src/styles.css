@@ -32,8 +32,10 @@
   --diff-filler: #eef0f2;
 }
 
+/* Dark: follows the system unless Settings chose light; or chosen explicitly. Same values twice,
+   because a media query cannot be combined with an attribute selector in one rule. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     color-scheme: dark;
     --bg: #15181c;
     --panel: #1c2025;
@@ -58,6 +60,32 @@
     --diff-one-side: #19293c;
     --diff-filler: #17191d;
   }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #15181c;
+  --panel: #1c2025;
+  --sunken: #121417;
+  --line: #2c3239;
+  --line-strong: #3b434c;
+  --text: #e4e7eb;
+  --text-muted: #9aa3ad;
+  --accent: #4f87c7;
+  --accent-text: #0d1116;
+  --focus: #6aa2e0;
+  --selected: #1f3247;
+
+  --identical: #5cbf85;
+  --different: #e0a645;
+  --one-side: #6ea6e8;
+  --unable: #ec7a7a;
+  --neutral: #959ea8;
+
+  --diff-changed: #2c2619;
+  --diff-changed-strong: #5c4519;
+  --diff-one-side: #19293c;
+  --diff-filler: #17191d;
 }
 
 @theme inline {

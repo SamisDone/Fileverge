@@ -1,7 +1,13 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Main window: app commands, native open dialogs and drag-and-drop paths. No filesystem plugin — all file access goes through the read-only engine.",
+  "description": "Main window: app commands, native open/save/confirm dialogs, drag-and-drop paths and the title bar theme. No filesystem plugin — compared files are read by the read-only engine, and reports are written by a command to the path the user chose.",
   "windows": ["main"],
-  "permissions": ["core:default", "dialog:allow-open"]
+  "permissions": [
+    "core:default",
+    "core:window:allow-set-theme",
+    "dialog:allow-open",
+    "dialog:allow-save",
+    "dialog:allow-ask"
+  ]
 }

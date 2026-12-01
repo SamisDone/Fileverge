@@ -18,7 +18,8 @@ pub enum SortKey {
     Name,
     /// Relative path, in the order the engine produced.
     Path,
-    /// Statuses that need attention first: unable, different, only left, only right, skipped, identical.
+    /// Statuses that need attention first: unable, different, only left, only right, skipped,
+    /// excluded, identical.
     Status,
     LeftSize,
     RightSize,
@@ -59,6 +60,7 @@ pub struct StatusCounts {
     pub only_right: u32,
     pub unable_to_compare: u32,
     pub skipped: u32,
+    pub excluded: u32,
 }
 
 impl StatusCounts {
@@ -70,6 +72,7 @@ impl StatusCounts {
             ComparisonStatus::OnlyRight => &mut self.only_right,
             ComparisonStatus::UnableToCompare => &mut self.unable_to_compare,
             ComparisonStatus::Skipped => &mut self.skipped,
+            ComparisonStatus::Excluded => &mut self.excluded,
         };
         *count += 1;
     }
@@ -156,7 +159,8 @@ fn attention_rank(status: ComparisonStatus) -> u8 {
         ComparisonStatus::OnlyLeft => 2,
         ComparisonStatus::OnlyRight => 3,
         ComparisonStatus::Skipped => 4,
-        ComparisonStatus::Identical => 5,
+        ComparisonStatus::Excluded => 5,
+        ComparisonStatus::Identical => 6,
     }
 }
 

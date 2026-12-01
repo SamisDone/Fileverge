@@ -1,5 +1,9 @@
 mod commands;
 mod comparisons;
+mod settings;
+mod store;
+
+use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -9,6 +13,15 @@ pub fn run() {
         .plugin(tauri_plugin_clipboard_manager::init())
         .manage(comparisons::Comparisons::default())
         .manage(comparisons::CurrentInspection::default())
+        .setup(|app| {
+            // Without a data folder, comparisons still work; settings and history say why they cannot.
+            let store = match app.path().app_data_dir() {
+                Ok(dir) => store::Store::open(&dir.join("fileverge.sqlite3")),
+                Err(error) => store::Store::unavailable(error.to_string()),
+            };
+            app.manage(store);
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             commands::inspect_location,
             commands::validate_selection,
@@ -20,6 +33,13 @@ pub fn run() {
             commands::cancel_inspection,
             commands::copy_text,
             commands::discard_comparison,
+            commands::get_settings,
+            commands::save_settings,
+            commands::list_history,
+            commands::open_history,
+            commands::delete_history,
+            commands::clear_history,
+            commands::export_report,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Fileverge");

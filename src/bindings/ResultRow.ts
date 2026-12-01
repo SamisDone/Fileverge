@@ -8,6 +8,11 @@ export type ResultRow = {
   index: number;
   record: ResultRecord;
   /**
+   * The record's reason and notes as sentences, the same ones reports use.
+   */
+  reasonText: string;
+  noteTexts: Array<string>;
+  /**
    * Full paths of the entries, where present.
    */
   leftPath: string | null;

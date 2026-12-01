@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import type { ComparisonType } from "../bindings/ComparisonType";
+import type { ComparisonInfo } from "../bindings/ComparisonInfo";
 import type { ResultQuery } from "../bindings/ResultQuery";
 import type { ResultRow } from "../bindings/ResultRow";
 import type { Side } from "../bindings/Side";
@@ -9,7 +9,7 @@ import { copyText, revealEntry } from "../lib/api";
 import { describeError } from "../lib/describe";
 import { formatCount } from "../lib/format";
 import { showRowMenu } from "../lib/rowMenu";
-import type { Finished } from "../lib/useComparison";
+import type { Message } from "../lib/useMessage";
 import { useResultView } from "../lib/useResultView";
 import { DetailsPanel } from "./DetailsPanel";
 import { FileView } from "./FileView";
@@ -18,21 +18,22 @@ import { ResultSummary } from "./ResultSummary";
 import { ResultTable, rowId } from "./ResultTable";
 
 const SEARCH_DELAY_MS = 150;
-const MESSAGE_MS = 4000;
 const DETAILS_WIDTH = { min: 260, initial: 360, max: 640 };
 
 interface Props {
-  id: string;
-  type: ComparisonType;
-  finished: Finished;
+  info: ComparisonInfo;
   active: boolean;
+  /** Shown in the status bar; set by the workspace and by actions here. */
+  message: Message | null;
+  onMessage: (message: Message) => void;
 }
 
 /**
  * The results of one finished comparison. Mounted per comparison, so filters start fresh.
  * Opening a differing file shows its contents over the results, which keep their state underneath.
  */
-export function Results({ id, type, finished, active }: Props) {
+export function Results({ info, active, message, onMessage: setMessage }: Props) {
+  const { id, comparisonType: type } = info;
   const [search, setSearch] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
@@ -56,7 +57,6 @@ export function Results({ id, type, finished, active }: Props) {
   const [selected, setSelected] = useState<ResultRow | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(type === "file");
   const [detailsWidth, setDetailsWidth] = useState(DETAILS_WIDTH.initial);
-  const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const [tableFocus, setTableFocus] = useState(0);
 
@@ -78,16 +78,6 @@ export function Results({ id, type, finished, active }: Props) {
       clearTimeout(timer);
     };
   }, [search]);
-
-  useEffect(() => {
-    if (message === null) return;
-    const timer = setTimeout(() => {
-      setMessage(null);
-    }, MESSAGE_MS);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [message]);
 
   const showingContents = inspecting !== null;
   useEffect(() => {
@@ -129,19 +119,22 @@ export function Results({ id, type, finished, active }: Props) {
         setMessage({ text: `Could not show the ${side} item: ${describeError(error)}`, error: true });
       });
     },
-    [id],
+    [id, setMessage],
   );
 
-  const copy = useCallback((text: string, what: string) => {
-    copyText(text).then(
-      () => {
-        setMessage({ text: `Copied the ${what}.`, error: false });
-      },
-      (error: unknown) => {
-        setMessage({ text: `Could not copy the ${what}: ${describeError(error)}`, error: true });
-      },
-    );
-  }, []);
+  const copy = useCallback(
+    (text: string, what: string) => {
+      copyText(text).then(
+        () => {
+          setMessage({ text: `Copied the ${what}.`, error: false });
+        },
+        (error: unknown) => {
+          setMessage({ text: `Could not copy the ${what}: ${describeError(error)}`, error: true });
+        },
+      );
+    },
+    [setMessage],
+  );
 
   function openMenu(at: number, point: { x: number; y: number } | null) {
     const row = view.rowAt(at);
@@ -211,7 +204,7 @@ export function Results({ id, type, finished, active }: Props) {
     </div>
   ) : (
     <p className="p-4 text-muted">
-      {finished.outcome.kind === "completed"
+      {info.outcome.kind === "completed"
         ? "No files or folders were found in either location."
         : "There are no results to show."}
     </p>
@@ -222,12 +215,7 @@ export function Results({ id, type, finished, active }: Props) {
       <div className="relative flex min-h-0 flex-1 flex-col">
         {/* Hidden, not unmounted, so the table keeps its scroll position and selection. */}
         <div className={`flex min-h-0 flex-1 flex-col ${showingContents ? "invisible" : ""}`}>
-          <ResultSummary
-            type={type}
-            outcome={finished.outcome}
-            summary={finished.summary}
-            durationMs={finished.durationMs}
-          />
+          <ResultSummary info={info} />
           <FilterBar
             search={search}
             onSearch={setSearch}
@@ -334,7 +322,7 @@ export function Results({ id, type, finished, active }: Props) {
         <span className="tabular-nums">
           {view.total === null
             ? "Loading results…"
-            : `${formatCount(view.total)} of ${formatCount(finished.recordCount)} results`}
+            : `${formatCount(view.total)} of ${formatCount(info.recordCount)} results`}
         </span>
         <span
           role="status"

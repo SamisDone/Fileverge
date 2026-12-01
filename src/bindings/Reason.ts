@@ -17,4 +17,5 @@ export type Reason =
   | { kind: "caseCollision"; side: Side }
   | { kind: "cancelled" }
   | { kind: "symlink" }
-  | { kind: "specialEntry" };
+  | { kind: "specialEntry" }
+  | { kind: "excluded"; rule: string };

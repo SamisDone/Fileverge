@@ -228,7 +228,14 @@ mod tests {
     }
 
     fn file(path: &str) -> ScannedEntry {
-        ScannedEntry { relative: PathBuf::from(path), kind: EntryKind::File, size: 1, modified: None, problem: None }
+        ScannedEntry {
+            relative: PathBuf::from(path),
+            kind: EntryKind::File,
+            size: 1,
+            modified: None,
+            problem: None,
+            excluded_by: None,
+        }
     }
 
     fn manifest(paths: &[&str]) -> Manifest {
@@ -242,6 +249,7 @@ mod tests {
             left_root: PathBuf::from("L").join("root").display().to_string(),
             right_root: PathBuf::from("R").display().to_string(),
             options: CompareOptions::default(),
+            started_at_ms: 0,
             outcome: Outcome::Completed,
             summary,
             duration_ms: 0,
@@ -350,6 +358,7 @@ mod tests {
                     problem: crate::model::IoProblem::PermissionDenied,
                     message: "denied".into(),
                 }),
+                excluded_by: None,
             }],
             ..Default::default()
         };

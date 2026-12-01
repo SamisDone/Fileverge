@@ -97,6 +97,11 @@ fn classify(pair: &Pair<'_>) -> Option<ResultRecord> {
     };
     use ComparisonStatus as S;
 
+    // Exclusion comes first: the user chose not to compare this entry, whatever state it is in.
+    let excluded_by = |entry: Option<&ScannedEntry>| entry.and_then(|e| e.excluded_by.clone());
+    if let Some(rule) = excluded_by(pair.left).or_else(|| excluded_by(pair.right)) {
+        return Some(record(S::Excluded, Reason::Excluded { rule }));
+    }
     if let Some(side) = pair.collision {
         return Some(record(S::UnableToCompare, Reason::CaseCollision { side }));
     }

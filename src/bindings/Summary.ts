@@ -15,6 +15,11 @@ export type Summary = {
   unableToCompare: number;
   skipped: number;
   /**
+   * Files and folders matched by an exclusion rule. Neither is counted in `files_examined`.
+   */
+  excludedFiles: number;
+  excludedFolders: number;
+  /**
    * Identical files whose modification times differ.
    */
   identicalWithMetadataDifferences: number;

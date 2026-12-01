@@ -15,6 +15,7 @@ const STATUSES: ComparisonStatus[] = [
   "onlyRight",
   "unableToCompare",
   "skipped",
+  "excluded",
 ];
 
 export function statusesFor(filter: Filter): ComparisonStatus[] {

@@ -1,43 +1,81 @@
 import { useCallback, useEffect, useState } from "react";
+import type { ComparisonInfo } from "./bindings/ComparisonInfo";
 import type { ComparisonType } from "./bindings/ComparisonType";
+import type { Preset } from "./bindings/Preset";
+import { History } from "./components/History";
 import { NewComparison } from "./components/NewComparison";
+import { SettingsScreen } from "./components/SettingsScreen";
 import { Workspace } from "./components/Workspace";
-import { useComparison } from "./lib/useComparison";
+import { setupOf, useComparison, type Setup } from "./lib/useComparison";
 import { useLocations } from "./lib/useLocations";
+import { useSettings } from "./lib/useSettings";
 
-type Screen = "new" | "workspace";
+type Screen = "new" | "workspace" | "history" | "settings";
 
 export function App() {
+  const { settings, problem, loadError, update } = useSettings();
   const { left, right, setLocation, swap } = useLocations();
   const [screen, setScreen] = useState<Screen>("new");
   const [startError, setStartError] = useState<string | null>(null);
+  // The preset for the next comparison; starts as the default from Settings.
+  const [preset, setPreset] = useState<Preset | null>(null);
+  const [exclusionsRequest, setExclusionsRequest] = useState(0);
 
   // A comparison that cannot start goes back to the selection, where it can be fixed.
   const onRejected = useCallback((message: string) => {
     setStartError(message);
     setScreen("new");
   }, []);
-  const { run, start, cancel } = useComparison(onRejected);
+  const { run, start, show, cancel } = useComparison(onRejected);
   const running = run?.phase === "running";
+  const chosenPreset = preset ?? settings?.defaultPreset ?? "general";
 
   const begin = useCallback(
-    (leftPath: string, rightPath: string, type: ComparisonType) => {
+    (setup: Setup) => {
       setStartError(null);
-      start({ left: leftPath, right: rightPath, type });
+      start(setup);
       setScreen("workspace");
     },
     [start],
   );
 
+  /** Runs a previous comparison again with its own settings, so the results are comparable. */
+  const repeat = useCallback(
+    (setup: Setup) => {
+      // Shown in the form too, so a location that has gone missing can be fixed there.
+      setLocation("left", setup.left);
+      setLocation("right", setup.right);
+      setPreset(setup.options.preset);
+      begin(setup);
+    },
+    [begin, setLocation],
+  );
+
   const compareAgain = useCallback(() => {
-    if (run?.phase === "finished") begin(run.left, run.right, run.type);
-  }, [run, begin]);
+    if (run?.phase === "finished") repeat(run);
+  }, [run, repeat]);
+
+  const openSaved = useCallback(
+    (info: ComparisonInfo) => {
+      show(info);
+      setScreen("workspace");
+    },
+    [show],
+  );
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "n") {
+      const ctrl = e.ctrlKey || e.metaKey;
+      const key = e.key.toLowerCase();
+      if (ctrl && key === "n") {
         e.preventDefault();
         setScreen("new");
+      } else if (ctrl && key === "h") {
+        e.preventDefault();
+        setScreen("history");
+      } else if (ctrl && key === ",") {
+        e.preventDefault();
+        setScreen("settings");
       } else if (e.key === "F5") {
         // Never reload the window; in the workspace, F5 runs the comparison again.
         e.preventDefault();
@@ -49,6 +87,12 @@ export function App() {
       window.removeEventListener("keydown", onKey);
     };
   }, [screen, compareAgain]);
+
+  if (loadError !== null) {
+    return <p className="p-4 text-unable">Fileverge could not start: {loadError}</p>;
+  }
+  // Settings load from local storage in a moment; waiting avoids a flash of the wrong theme.
+  if (settings === null) return null;
 
   const tab = (target: Screen, label: string, shortcut?: string) => (
     <button
@@ -70,9 +114,12 @@ export function App() {
     <div className="flex h-full flex-col">
       <header className="flex h-9 shrink-0 items-stretch gap-1 border-b border-line bg-panel px-4">
         <span className="mr-4 flex items-center font-semibold tracking-tight">Fileverge</span>
-        <nav aria-label="Main" className="flex items-stretch">
+        <nav aria-label="Main" className="flex flex-1 items-stretch">
           {tab("new", "New comparison", "Ctrl+N")}
           {run !== null && tab("workspace", running ? "Comparing…" : "Results")}
+          {tab("history", "History", "Ctrl+H")}
+          <span className="flex-1" />
+          {tab("settings", "Settings", "Ctrl+,")}
         </nav>
       </header>
 
@@ -87,7 +134,7 @@ export function App() {
           onCompareAgain={compareAgain}
         />
       )}
-      {(screen === "new" || run === null) && (
+      {(screen === "new" || (screen === "workspace" && run === null)) && (
         <NewComparison
           left={left}
           right={right}
@@ -95,7 +142,48 @@ export function App() {
           swap={swap}
           busy={running}
           error={startError}
-          onStart={begin}
+          preset={chosenPreset}
+          onPreset={setPreset}
+          exclusions={settings.exclusions[chosenPreset]}
+          onEditExclusions={() => {
+            setExclusionsRequest((n) => n + 1);
+            setScreen("settings");
+          }}
+          onStart={(leftPath: string, rightPath: string, type: ComparisonType) => {
+            begin({
+              left: leftPath,
+              right: rightPath,
+              type,
+              options: {
+                preset: chosenPreset,
+                casePolicy: settings.casePolicy,
+                concurrency: settings.concurrency,
+                exclusions: settings.exclusions[chosenPreset],
+              },
+            });
+          }}
+        />
+      )}
+      {screen === "history" && (
+        <History
+          busy={running}
+          limit={settings.historyLimit}
+          onOpen={openSaved}
+          onRerun={(info) => {
+            repeat(setupOf(info));
+          }}
+          onSettings={() => {
+            setScreen("settings");
+          }}
+        />
+      )}
+      {screen === "settings" && (
+        <SettingsScreen
+          settings={settings}
+          problem={problem}
+          onChange={update}
+          exclusionPreset={chosenPreset}
+          focusExclusions={exclusionsRequest}
         />
       )}
     </div>

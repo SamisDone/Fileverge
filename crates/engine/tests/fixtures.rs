@@ -147,6 +147,8 @@ fn classifies_the_standard_fixture() {
             only_right: 2,
             unable_to_compare: 0,
             skipped: 0,
+            excluded_files: 0,
+            excluded_folders: 0,
             identical_with_metadata_differences: 0,
             folders_only_left: 1,
             folders_only_right: 0,
@@ -163,6 +165,79 @@ fn classifies_the_standard_fixture() {
         record(&report, "empty.txt").left.as_ref().unwrap().sha256.as_deref(),
         Some("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
     );
+}
+
+#[test]
+fn excluded_entries_are_reported_and_their_folders_never_entered() {
+    let f = Fixture::new();
+    f.both("src/main.rs", b"fn main() {}");
+    f.write(Side::Left, "node_modules/pkg/index.js", b"left");
+    f.write(Side::Right, "node_modules/pkg/index.js", b"right, and longer");
+    f.write(Side::Left, "web/node_modules/a.js", b"only left");
+    f.write(Side::Left, "logs/today.log", b"x");
+    f.write(Side::Right, "logs/today.log", b"different size");
+    f.both("build", b"a file named build is not a folder");
+    f.write(Side::Left, "docs/site/out.html", b"anchored rule");
+    f.both("site/keep.txt", b"not under docs, so not excluded");
+
+    let options = CompareOptions {
+        preset: Preset::Developer,
+        exclusions: vec!["node_modules/".into(), "*.log".into(), "build/".into(), "/docs/site".into()],
+        ..CompareOptions::default()
+    };
+    let report = f.run_with(&options, &CancelToken::new(), &|_| {});
+    let excluded = |rule: &str| (Excluded, Reason::Excluded { rule: rule.into() });
+
+    let expected: BTreeMap<&str, (ComparisonStatus, Reason)> = [
+        ("build", (Identical, Reason::ContentVerified)),
+        ("docs", (OnlyLeft, Reason::Missing)),
+        ("docs/site", excluded("/docs/site")),
+        ("logs/today.log", excluded("*.log")),
+        ("node_modules", excluded("node_modules/")),
+        ("site/keep.txt", (Identical, Reason::ContentVerified)),
+        ("src/main.rs", (Identical, Reason::ContentVerified)),
+        ("web", (OnlyLeft, Reason::Missing)),
+        ("web/node_modules", excluded("node_modules/")),
+    ]
+    .into_iter()
+    .collect();
+    let actual: BTreeMap<&str, (ComparisonStatus, Reason)> =
+        by_path(&report).into_iter().map(|(p, (s, r))| (p, (s, r.clone()))).collect();
+    assert_eq!(actual, expected, "nothing inside an excluded folder is listed");
+
+    assert_eq!(report.summary.excluded_folders, 3);
+    assert_eq!(report.summary.excluded_files, 1);
+    assert_eq!(report.summary.files_examined, 3, "excluded entries are not counted as examined");
+    assert_eq!(report.options.preset, Preset::Developer);
+    // `docs` and `web` hold only excluded entries on the left, so they exist only there.
+    assert_eq!(report.verdict().text, "Not everything matches: 2 folders only on the left.");
+}
+
+#[test]
+fn exclusions_follow_the_case_policy_on_both_sides() {
+    let f = Fixture::new();
+    f.write(Side::Left, "Cache/a.bin", b"1");
+    f.write(Side::Right, "cache/a.bin", b"22");
+    let options = CompareOptions {
+        case_policy: CasePolicy::Insensitive,
+        exclusions: vec!["CACHE/".into()],
+        ..CompareOptions::default()
+    };
+    let report = f.run_with(&options, &CancelToken::new(), &|_| {});
+    assert_eq!(report.records.len(), 1);
+    assert_eq!(report.records[0].status, Excluded);
+    assert!(report.records[0].left.is_some() && report.records[0].right.is_some());
+}
+
+#[test]
+fn exclusions_do_not_apply_to_two_selected_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let (l, r) = (dir.path().join("a.log"), dir.path().join("b.log"));
+    fs::write(&l, b"same").unwrap();
+    fs::write(&r, b"same").unwrap();
+    let options = CompareOptions { exclusions: vec!["*.log".into()], ..CompareOptions::default() };
+    let report = run_comparison(&l, &r, &options, &CancelToken::new(), &|_| {}).unwrap();
+    assert_eq!(report.records[0].status, Identical);
 }
 
 #[test]
@@ -243,9 +318,9 @@ fn a_file_that_changes_after_scanning_is_never_verified() {
     let f = Fixture::new();
     let left_file = f.write(Side::Left, "growing.log", b"line 1\n");
     f.write(Side::Right, "growing.log", b"line 1\n");
-    let cancel = CancelToken::new();
-    let left = scan_folder(f.left.path(), Side::Left, &cancel, &|_| {}).unwrap();
-    let right = scan_folder(f.right.path(), Side::Right, &cancel, &|_| {}).unwrap();
+    let (cancel, rules) = (CancelToken::new(), ExclusionRules::new(&[], CasePolicy::Sensitive));
+    let left = scan_folder(f.left.path(), Side::Left, &rules, &cancel, &|_| {}).unwrap();
+    let right = scan_folder(f.right.path(), Side::Right, &rules, &cancel, &|_| {}).unwrap();
 
     // Same length, different bytes, and a new timestamp: only the metadata check can catch it.
     fs::write(&left_file, b"line 2\n").unwrap();

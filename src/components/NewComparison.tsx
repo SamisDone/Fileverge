@@ -1,8 +1,11 @@
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { useEffect, useRef, useState } from "react";
 import type { ComparisonType } from "../bindings/ComparisonType";
+import type { Preset } from "../bindings/Preset";
 import type { Side } from "../bindings/Side";
+import { PRESET, PRESET_OPTIONS } from "../lib/describe";
 import type { Location } from "../lib/useLocations";
+import { Choice } from "./Choice";
 import { LocationField } from "./LocationField";
 
 interface Props {
@@ -13,11 +16,28 @@ interface Props {
   /** A comparison is still running; another cannot start yet. */
   busy: boolean;
   error: string | null;
+  preset: Preset;
+  onPreset: (preset: Preset) => void;
+  /** The chosen preset's exclusion rules, as they will be applied. */
+  exclusions: string[];
+  onEditExclusions: () => void;
   onStart: (left: string, right: string, type: ComparisonType) => void;
 }
 
 /** The default screen: choose two locations and start (PRD §9.3). */
-export function NewComparison({ left, right, setLocation, swap, busy, error, onStart }: Props) {
+export function NewComparison({
+  left,
+  right,
+  setLocation,
+  swap,
+  busy,
+  error,
+  preset,
+  onPreset,
+  exclusions,
+  onEditExclusions,
+  onStart,
+}: Props) {
   const [dropSide, setDropSide] = useState<Side | null>(null);
   const leftRef = useRef<HTMLDivElement>(null);
   const rightRef = useRef<HTMLDivElement>(null);
@@ -141,6 +161,37 @@ export function NewComparison({ left, right, setLocation, swap, busy, error, onS
               setLocation("right", path);
             }}
           />
+        </section>
+
+        <section aria-label="Preset" className="mt-5">
+          <Choice label="Preset" options={PRESET_OPTIONS} value={preset} onChange={onPreset} />
+          <p className="mt-1.5 max-w-[70ch] text-muted">{PRESET[preset].description}</p>
+          <p className="mt-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-muted">
+            {left.kind === "file" && right.kind === "file" ? (
+              <span>Exclusion rules apply only when comparing folders.</span>
+            ) : exclusions.length === 0 ? (
+              <span>Nothing is excluded: every file is compared.</span>
+            ) : (
+              <>
+                <span>Not compared:</span>
+                {exclusions.map((rule) => (
+                  <code
+                    key={rule}
+                    className="selectable rounded bg-sunken px-1 font-mono text-[12px] text-text"
+                  >
+                    {rule}
+                  </code>
+                ))}
+              </>
+            )}
+            <button
+              type="button"
+              onClick={onEditExclusions}
+              className="text-accent underline-offset-2 hover:underline"
+            >
+              Edit rules
+            </button>
+          </p>
         </section>
 
         <div className="mt-4 flex min-h-8 items-center gap-3">

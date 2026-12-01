@@ -5,6 +5,14 @@ impl Summary {
     pub fn from_records(records: &[ResultRecord], bytes_hashed: u64) -> Self {
         let mut summary = Summary { bytes_hashed, ..Default::default() };
         for record in records {
+            if record.status == ComparisonStatus::Excluded {
+                if record.is_directory() {
+                    summary.excluded_folders += 1;
+                } else {
+                    summary.excluded_files += 1;
+                }
+                continue;
+            }
             if record.is_directory() {
                 match record.status {
                     ComparisonStatus::OnlyLeft => summary.folders_only_left += 1,
@@ -28,6 +36,7 @@ impl Summary {
                 ComparisonStatus::OnlyRight => summary.only_right += 1,
                 ComparisonStatus::UnableToCompare => summary.unable_to_compare += 1,
                 ComparisonStatus::Skipped => summary.skipped += 1,
+                ComparisonStatus::Excluded => unreachable!("counted above"),
             }
         }
         summary

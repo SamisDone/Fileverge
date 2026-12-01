@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type 
 import type { ResultRow } from "../bindings/ResultRow";
 import type { SortDirection } from "../bindings/SortDirection";
 import type { SortKey } from "../bindings/SortKey";
-import { STATUS, describeNote, describeReason } from "../lib/describe";
+import { STATUS } from "../lib/describe";
 import { formatBytes, formatShortTimestamp } from "../lib/format";
 import type { ResultView } from "../lib/useResultView";
 import { StatusIcon } from "./StatusIcon";
@@ -40,8 +40,7 @@ export function isFolder(row: ResultRow) {
 }
 
 export function describeRow(row: ResultRow) {
-  const { record } = row;
-  return [describeReason(record.reason, record.status), ...record.notes.map(describeNote)].join(" · ");
+  return [row.reasonText, ...row.noteTexts].join(" · ");
 }
 
 interface Props {

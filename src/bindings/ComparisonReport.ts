@@ -13,6 +13,10 @@ export type ComparisonReport = {
   leftRoot: string;
   rightRoot: string;
   options: CompareOptions;
+  /**
+   * When the comparison started, in milliseconds since the Unix epoch.
+   */
+  startedAtMs: number;
   outcome: Outcome;
   summary: Summary;
   durationMs: number;

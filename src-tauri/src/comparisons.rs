@@ -1,4 +1,5 @@
-//! Keeps comparisons in memory while the app runs. Persistence arrives with history (Phase 4).
+//! Keeps the comparisons being shown in memory: the one running or just finished, and any opened
+//! from history. History itself lives in the store.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -51,12 +52,23 @@ impl Comparisons {
         self.entries().insert(id.to_owned(), Entry::Running(cancel));
     }
 
-    pub fn finish(&self, id: &str, report: ComparisonReport) {
+    /// Returns the finished comparison, or `None` if it was discarded while running: its report is
+    /// dropped rather than resurrected.
+    pub fn finish(&self, id: &str, report: ComparisonReport) -> Option<Arc<Finished>> {
         let mut entries = self.entries();
-        // If the comparison was discarded while running, drop the report rather than resurrect it.
-        if entries.contains_key(id) {
-            entries.insert(id.to_owned(), Entry::Finished(Arc::new(Finished { report, view: Mutex::default() })));
+        if !entries.contains_key(id) {
+            return None;
         }
+        let finished = Arc::new(Finished { report, view: Mutex::default() });
+        entries.insert(id.to_owned(), Entry::Finished(Arc::clone(&finished)));
+        Some(finished)
+    }
+
+    /// Makes a saved comparison available to queries, exports and inspection.
+    pub fn insert_finished(&self, id: &str, report: ComparisonReport) -> Arc<Finished> {
+        let finished = Arc::new(Finished { report, view: Mutex::default() });
+        self.entries().insert(id.to_owned(), Entry::Finished(Arc::clone(&finished)));
+        finished
     }
 
     /// Returns false if no comparison with this id is running.

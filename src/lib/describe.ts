@@ -1,12 +1,12 @@
-// Every user-facing sentence about statuses, reasons and errors lives here.
+// User-facing sentences about statuses and errors. Sentences explaining a result or a whole
+// comparison come from the engine (`reasonText`, `noteTexts`, `verdict`), so reports match the screen.
 import type { CommandError } from "../bindings/CommandError";
 import type { ComparisonStatus } from "../bindings/ComparisonStatus";
 import type { ContentKind } from "../bindings/ContentKind";
 import type { InspectError } from "../bindings/InspectError";
 import type { IoProblem } from "../bindings/IoProblem";
 import type { LineEndings } from "../bindings/LineEndings";
-import type { Note } from "../bindings/Note";
-import type { Reason } from "../bindings/Reason";
+import type { Preset } from "../bindings/Preset";
 import type { SelectionError } from "../bindings/SelectionError";
 import type { Side } from "../bindings/Side";
 import type { TextEncoding } from "../bindings/TextEncoding";
@@ -22,7 +22,26 @@ export const STATUS: Record<ComparisonStatus, { label: string; tone: StatusTone 
   onlyRight: { label: "Only right", tone: "oneSide" },
   unableToCompare: { label: "Unable to compare", tone: "unable" },
   skipped: { label: "Skipped", tone: "neutral" },
+  excluded: { label: "Excluded", tone: "neutral" },
 };
+
+export const PRESET: Record<Preset, { label: string; description: string }> = {
+  general: { label: "General", description: "Compares every file in both locations." },
+  backup: {
+    label: "Backup verification",
+    description:
+      "Left is the original, right is the backup. Files missing from the backup are what matter; extra files in the backup are listed but are not a failure.",
+  },
+  developer: {
+    label: "Developer project",
+    description: "Leaves out version control data, dependencies and build output.",
+  },
+};
+
+export const PRESET_OPTIONS = (["general", "backup", "developer"] as const).map((value) => ({
+  value,
+  label: PRESET[value].label,
+}));
 
 const side = (s: Side) => (s === "left" ? "left" : "right");
 
@@ -32,48 +51,6 @@ const PROBLEM: Record<IoProblem, string> = {
   inUse: "in use by another program",
   other: "read error",
 };
-
-export function describeReason(reason: Reason, status: ComparisonStatus): string {
-  switch (reason.kind) {
-    case "contentVerified":
-      return "Same content (SHA-256 verified)";
-    case "sizeDiffers":
-      return "Different size";
-    case "contentDiffers":
-      return "Same size, different content";
-    case "kindDiffers":
-      return "File on one side, folder on the other";
-    case "missing":
-      return status === "onlyLeft" ? "Not in the right location" : "Not in the left location";
-    case "io": {
-      const detail = reason.problem === "other" ? `: ${reason.message}` : "";
-      return `Could not read the ${side(reason.side)} file — ${PROBLEM[reason.problem]}${detail}`;
-    }
-    case "folderUnreadable":
-      return `The ${side(reason.side)} folder could not be listed — ${PROBLEM[reason.problem]}`;
-    case "changedDuringComparison":
-      return `The ${side(reason.side)} file changed while it was being compared`;
-    case "caseCollision":
-      return `Several ${side(reason.side)} names differ only by letter case`;
-    case "cancelled":
-      return "Not checked — the comparison was cancelled";
-    case "symlink":
-      return "Symbolic link — not followed";
-    case "specialEntry":
-      return "Special system entry — not compared";
-  }
-}
-
-export function describeNote(note: Note): string {
-  switch (note.kind) {
-    case "modifiedTimeDiffers":
-      return "Modification times differ";
-    case "nameCaseDiffers":
-      return `Spelled “${note.rightName}” on the right`;
-    case "caseOnlyCounterpart":
-      return `Differs only in letter case from “${note.otherPath}”`;
-  }
-}
 
 export function describeSelectionError(error: SelectionError): string {
   switch (error.kind) {
@@ -108,6 +85,10 @@ export function describeError(error: unknown): string {
       return "That side has no file or folder for this result.";
     case "inspect":
       return describeInspectError(commandError.error);
+    case "storage":
+      return commandError.message;
+    case "reportInsideComparedFolder":
+      return `Choose a folder outside the ${side(commandError.side)} location. Saving the report there would change the folder being compared.`;
     case "system":
       return commandError.message;
     case "internal":
