@@ -340,9 +340,7 @@ kbd {
   margin: 4px 0 24px;
 }
 .file + .file {
-  margin-top: 28px;
-  padding-top: 24px;
-  border-top: 1px solid var(--line);
+  margin-top: 40px;
 }
 .file-note {
   color: var(--muted);
@@ -467,7 +465,6 @@ kbd {
 .foot {
   margin-top: 96px;
   padding: 28px 0 40px;
-  border-top: 1px solid var(--line);
   font-size: var(--text-sm);
   color: var(--muted);
 }
