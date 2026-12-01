@@ -36,7 +36,7 @@
 
 Copying files is easy. Knowing that the copy is complete is not. A backup drive can be missing everything added since last month, a copy can stop halfway through a large video, and a file another program had open may not have been copied at all.
 
-File managers and sync tools compare names, sizes and dates, which can all look right while the contents are wrong. Fileverge reads both copies of every file that could be the same and compares their SHA-256 hashes. A file is called identical only when that check succeeded. Everything else gets a status and a reason you can read, and nothing in either location is ever written to.
+Names, sizes and dates can all look right while the contents are wrong. Fileverge reads both copies of every file that could be the same and compares their SHA-256 hashes. A file is called identical only when that check succeeded. Everything else gets a status and a reason you can read, and nothing in either location is ever written to.
 
 ## Contents
 
