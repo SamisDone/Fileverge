@@ -536,3 +536,17 @@ kbd {
     align-content: flex-start;
   }
 }
+
+/* On touch screens, every standalone control is at least 44px tall. */
+@media (pointer: coarse) {
+  .copy {
+    min-height: 44px;
+    padding: 6px 14px;
+  }
+  .cta-other a,
+  .link-strong {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}

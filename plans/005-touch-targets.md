@@ -33,6 +33,10 @@ Append to `site/style.css`, after the `@media (max-width: 760px)` block:
 }
 ```
 
+## Execution note (2026-12-01)
+
+Plan 008 already set the Copy text to `var(--text-sm)` (14px), which resolves J-5, so the `font-size: 14px` line was left out rather than adding a literal size back. Measured in headless Edge at 390px: with a coarse pointer the Copy button, "All downloads and checksums" and "Debian package (.deb)" are 44px tall; with a fine pointer they stay 28, 19 and 21px.
+
 ## Steps
 
 1. Append the target block at the end of `site/style.css`.
