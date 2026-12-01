@@ -5,7 +5,11 @@
   - `REQUIRES-APPROVAL`: which sizes the scale keeps is a design choice for the owner.
   - `TOUCHES-DS`: the change belongs in the site's token block (`:root` in `site/style.css`).
 
-## Decision before Step 1
+## Decision
+
+Route B. The owner delegated the choice ("do what's best") on 2026-12-01. The scale is 14, 16, 18, 20, 24, 28 and 40px: 24px is kept for the platform headings so they stay between the section headings (28px) and the step headings (20px). On phones, h1 is 28px, the tagline 20px and h2 24px, and the lead text keeps 18px.
+
+## Options that were considered
 
 `site/style.css` sets these sizes directly: 13, 14, 15, 16, 17, 18, 20, 22, 24, 26, 28, 34 and 40px, plus 0.8em, 0.875em and 1em. There are two legitimate routes.
 
