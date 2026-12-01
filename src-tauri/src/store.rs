@@ -4,6 +4,7 @@
 
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::Duration;
 
 use fileverge_engine::ComparisonReport;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -32,6 +33,8 @@ impl Store {
                 std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
             }
             let connection = Connection::open(path).map_err(|e| e.to_string())?;
+            // A second Fileverge window may be saving at the same moment; wait for it rather than fail.
+            connection.busy_timeout(Duration::from_secs(10)).map_err(|e| e.to_string())?;
             migrate(&connection).map_err(|e| e.to_string())?;
             Ok(connection)
         })();

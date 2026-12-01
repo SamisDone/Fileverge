@@ -48,6 +48,21 @@ fn problem(problem: IoProblem) -> &'static str {
     }
 }
 
+/// A failed file operation in words: the common causes by name, anything else as the operating
+/// system words it, without the "(os error N)" suffix.
+pub fn describe_io_error(error: &std::io::Error) -> String {
+    match IoProblem::classify(error) {
+        IoProblem::Other => {
+            let text = error.to_string();
+            match text.rfind(" (os error ") {
+                Some(at) => text[..at].trim_end_matches('.').to_owned(),
+                None => text,
+            }
+        }
+        known => problem(known).to_owned(),
+    }
+}
+
 impl Reason {
     /// One line explaining a record's status.
     pub fn describe(&self, status: ComparisonStatus) -> String {
@@ -275,6 +290,15 @@ mod tests {
 
     fn folder(outcome: &Outcome, s: &Summary, preset: Preset) -> Verdict {
         verdict(ComparisonType::Folder, outcome, s, preset)
+    }
+
+    #[test]
+    fn io_errors_are_named_without_codes() {
+        use std::io::{Error, ErrorKind};
+        assert_eq!(describe_io_error(&Error::from(ErrorKind::PermissionDenied)), "permission denied");
+        assert_eq!(describe_io_error(&Error::other("disk on fire")), "disk on fire");
+        #[cfg(windows)]
+        assert_eq!(describe_io_error(&Error::from_raw_os_error(21)), "The device is not ready");
     }
 
     #[test]

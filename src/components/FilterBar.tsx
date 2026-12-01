@@ -56,7 +56,7 @@ export function FilterBar({ search, onSearch, filter, onFilter, counts, searchRe
 
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-panel px-4 py-2">
-      <div className="relative w-64 shrink-0">
+      <div className="relative order-1 w-64 shrink-0">
         <svg
           viewBox="0 0 16 16"
           width="14"
@@ -91,7 +91,11 @@ export function FilterBar({ search, onSearch, filter, onFilter, counts, searchRe
         />
       </div>
 
-      <div role="group" aria-label="Show results" className="flex flex-wrap items-center gap-1">
+      <div
+        role="group"
+        aria-label="Show results"
+        className="order-3 flex basis-full flex-wrap items-center gap-1 min-[1400px]:order-2 min-[1400px]:basis-auto"
+      >
         {options.map(({ value, label, count, status }) => {
           const checked = filter === value;
           const tone = status === undefined ? null : STATUS[status].tone;
@@ -122,7 +126,10 @@ export function FilterBar({ search, onSearch, filter, onFilter, counts, searchRe
           );
         })}
       </div>
-      {actions !== undefined && <div className="ml-auto flex items-center gap-1.5">{actions}</div>}
+      {/* Below 1400px the filters take a row of their own and the actions join the search. */}
+      {actions !== undefined && (
+        <div className="order-2 ml-auto flex items-center gap-1.5 min-[1400px]:order-3">{actions}</div>
+      )}
     </div>
   );
 }

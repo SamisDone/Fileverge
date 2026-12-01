@@ -574,3 +574,117 @@ fn inspection_never_modifies_either_file() {
     assert_eq!(before, after);
     assert_eq!(fs::read(&left).unwrap(), b"one\r\ntwo\r\n");
 }
+
+// Edge cases from PRD §16 not covered above.
+
+#[test]
+fn deeply_nested_paths_beyond_the_old_windows_limit_are_compared() {
+    // 40 levels of 12 characters: over 500 characters, past Windows' traditional 260.
+    let f = Fixture::new();
+    let deep: String = (0..40).map(|i| format!("level_{i:05}/")).collect();
+    let path = format!("{deep}leaf.txt");
+    f.both(&path, b"deep");
+    f.write(Side::Left, &format!("{deep}changed.txt"), b"one");
+    f.write(Side::Right, &format!("{deep}changed.txt"), b"two");
+    assert!(f.left.path().join(&path).as_os_str().len() > 500);
+
+    let report = f.run();
+    assert_eq!(record(&report, &path).status, Identical);
+    let changed = format!("{deep}changed.txt");
+    assert_eq!(record(&report, &changed).status, Different);
+    // Inspection reads the same long paths again.
+    let inspection = inspect(&report, index_of(&report, &changed), &CancelToken::new());
+    assert!(matches!(inspection, Ok(Inspection::Text { .. })), "{inspection:?}");
+}
+
+#[test]
+fn a_file_deleted_after_scanning_is_unable_to_compare() {
+    let f = Fixture::new();
+    let doomed = f.write(Side::Left, "doomed.txt", b"same");
+    f.write(Side::Right, "doomed.txt", b"same");
+    let (cancel, rules) = (CancelToken::new(), ExclusionRules::new(&[], CasePolicy::Sensitive));
+    let left = scan_folder(f.left.path(), Side::Left, &rules, &cancel, &|_| {}).unwrap();
+    let right = scan_folder(f.right.path(), Side::Right, &rules, &cancel, &|_| {}).unwrap();
+    fs::remove_file(&doomed).unwrap();
+
+    let output = compare_manifests(&left, &right, CasePolicy::Sensitive, 1, &cancel, &|_| {});
+    assert_eq!(output.records[0].status, UnableToCompare);
+    assert!(
+        matches!(output.records[0].reason, Reason::Io { side: Side::Left, problem: IoProblem::NotFound, .. }),
+        "{:?}",
+        output.records[0].reason
+    );
+}
+
+#[test]
+fn cancelling_during_scanning_reports_nothing_as_compared() {
+    let f = Fixture::new();
+    for i in 0..200 {
+        f.both(&format!("d{}/f{i}.txt", i % 10), b"x");
+    }
+    let cancel = CancelToken::new();
+    let on_progress = |p: Progress| {
+        if let Progress::Scanning { entries_found, .. } = p
+            && entries_found >= 50
+        {
+            cancel.cancel();
+        }
+    };
+    let report = f.run_with(&CompareOptions::default(), &cancel, &on_progress);
+    assert_eq!(report.outcome, Outcome::Cancelled);
+    // A partial listing would make files look missing; nothing is reported instead.
+    assert!(report.records.is_empty());
+    assert_eq!(report.verdict().tone, VerdictTone::Different);
+}
+
+#[test]
+fn broken_links_and_links_leaving_the_folder_are_skipped() {
+    let f = Fixture::new();
+    let outside = tempfile::tempdir().unwrap();
+    fs::write(outside.path().join("elsewhere.txt"), b"outside").unwrap();
+    let made = make_symlink(&f.left.path().join("missing-target"), &f.left.path().join("broken"), false)
+        .and_then(|_| make_symlink(outside.path(), &f.left.path().join("escape"), true));
+    if let Err(error) = made {
+        eprintln!("skipping: cannot create symbolic links here ({error})");
+        return;
+    }
+    let report = f.run();
+    assert_eq!(by_path(&report).get("broken"), Some(&(Skipped, &Reason::Symlink)));
+    assert_eq!(by_path(&report).get("escape"), Some(&(Skipped, &Reason::Symlink)));
+    // Nothing behind the link was listed.
+    assert!(report.records.iter().all(|r| !r.relative_path.contains("elsewhere")));
+}
+
+#[cfg(unix)]
+#[test]
+fn special_entries_are_skipped_without_being_read() {
+    let f = Fixture::new();
+    let fifo = f.left.path().join("pipe");
+    let status = std::process::Command::new("mkfifo").arg(&fifo).status();
+    if !status.is_ok_and(|s| s.success()) {
+        eprintln!("skipping: mkfifo is not available");
+        return;
+    }
+    // Reading a FIFO with no writer would block forever; it must never be opened.
+    let report = f.run();
+    assert_eq!(by_path(&report).get("pipe"), Some(&(Skipped, &Reason::SpecialEntry)));
+}
+
+#[cfg(unix)]
+#[test]
+fn names_that_are_not_valid_unicode_are_still_compared() {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+    let f = Fixture::new();
+    let name = OsStr::from_bytes(b"caf\xe9.txt"); // Latin-1, not UTF-8.
+    for side in [Side::Left, Side::Right] {
+        if fs::write(f.root(side).join(name), b"same").is_err() {
+            eprintln!("skipping: this filesystem only accepts UTF-8 names");
+            return;
+        }
+    }
+    let report = f.run();
+    assert_eq!(report.records.len(), 1);
+    assert_eq!(report.records[0].status, Identical);
+    assert_eq!(report.records[0].relative_path, "caf\u{fffd}.txt");
+}

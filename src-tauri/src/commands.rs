@@ -458,7 +458,9 @@ pub async fn export_report(
             ReportFormat::Csv => fileverge_engine::csv_report(&finished.report, &context),
             ReportFormat::Html => fileverge_engine::html_report(&finished.report, &context),
         };
-        std::fs::write(&path, contents).map_err(|e| CommandError::System { message: e.to_string() })
+        std::fs::write(&path, contents).map_err(|e| CommandError::System {
+            message: format!("It could not be written — {}.", fileverge_engine::describe_io_error(&e)),
+        })
     })
     .await?
 }

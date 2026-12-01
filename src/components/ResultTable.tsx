@@ -11,7 +11,7 @@ const ROW_HEIGHT = 26;
 const HEADER_HEIGHT = 28;
 const OVERSCAN = 12;
 const GRID =
-  "grid grid-cols-[136px_minmax(150px,1.3fr)_minmax(120px,1fr)_84px_84px_124px_124px_minmax(180px,1.6fr)] min-w-[1030px]";
+  "grid grid-cols-[156px_minmax(150px,1.3fr)_minmax(120px,1fr)_96px_96px_124px_124px_minmax(180px,1.6fr)] min-w-[1074px]";
 
 const COLUMNS: { label: string; sort: SortKey | null; align?: "right" }[] = [
   { label: "Status", sort: "status" },

@@ -25,7 +25,7 @@ use std::time::{Instant, SystemTime};
 
 pub use cancel::CancelToken;
 pub use compare::{CompareOutput, MAX_CONCURRENCY, MODIFIED_TIME_TOLERANCE, compare_manifests};
-pub use describe::{Verdict, VerdictTone};
+pub use describe::{Verdict, VerdictTone, describe_io_error};
 pub use exclude::{DEVELOPER_EXCLUSIONS, ExclusionRules, normalize_rules};
 pub use hash::{Expected, HASH_BUFFER_BYTES, HashError, hash_file};
 pub use inspect::{
@@ -80,7 +80,7 @@ pub fn run_comparison(
         Err((_, ScanError::Cancelled)) => return Ok(finish(Outcome::Cancelled, Vec::new(), 0)),
         Err((side, ScanError::RootUnreadable(error))) => {
             let which = if side == Side::Left { "left" } else { "right" };
-            let message = format!("The {which} folder could not be read: {error}");
+            let message = format!("The {which} folder could not be read — {}.", describe::describe_io_error(&error));
             return Ok(finish(Outcome::Failed { message }, Vec::new(), 0));
         }
     };

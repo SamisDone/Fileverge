@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef } from "react";
 import type { ReportFormat } from "../bindings/ReportFormat";
 import { PRESET, describeError } from "../lib/describe";
 import { saveReport, showExportMenu } from "../lib/exportReport";
-import { baseName, formatTimestamp } from "../lib/format";
+import { baseName, formatShortTimestamp, formatTimestamp } from "../lib/format";
 import type { Run } from "../lib/useComparison";
 import { useMessage } from "../lib/useMessage";
 import { Results } from "./Results";
@@ -64,7 +64,8 @@ export function Workspace({ run, active, onCancel, onCompareAgain }: Props) {
   }, [active, info, exportAs]);
 
   // Saved results get their date in the notice below instead.
-  const when = run.phase === "finished" && !run.fromHistory ? formatTimestamp(run.info.startedAtMs) : null;
+  const when =
+    run.phase === "finished" && !run.fromHistory ? formatShortTimestamp(run.info.startedAtMs) : null;
 
   return (
     <main hidden={!active} className="flex min-h-0 flex-1 flex-col">
@@ -73,9 +74,15 @@ export function Workspace({ run, active, onCancel, onCompareAgain }: Props) {
         className="flex items-start gap-4 border-b border-line bg-panel px-4 py-2.5"
       >
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-[14px] font-semibold">
-            {baseName(run.left)} <span className="font-normal text-muted">and</span> {baseName(run.right)}
-          </h1>
+          <div className="flex min-w-0 items-baseline gap-2">
+            <h1 className="truncate text-[14px] font-semibold">
+              {baseName(run.left)} <span className="font-normal text-muted">and</span> {baseName(run.right)}
+            </h1>
+            <span className="shrink-0 text-muted">
+              {PRESET[run.options.preset].label}
+              {when !== null && ` · ${when}`}
+            </span>
+          </div>
           <dl className="mt-0.5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 text-muted">
             <dt>Left</dt>
             <dd className="selectable truncate font-mono text-[12px] leading-[19px]" title={run.left}>
@@ -86,10 +93,6 @@ export function Workspace({ run, active, onCancel, onCompareAgain }: Props) {
               {run.right}
             </dd>
           </dl>
-          <p className="mt-0.5 text-muted">
-            {PRESET[run.options.preset].label}
-            {when !== null && ` · compared ${when}`}
-          </p>
         </div>
         <div className="flex shrink-0 gap-1.5">
           <button
@@ -116,9 +119,11 @@ export function Workspace({ run, active, onCancel, onCompareAgain }: Props) {
       </section>
 
       {run.phase === "finished" && run.fromHistory && (
-        <p className="border-b border-line bg-sunken px-4 py-1.5">
-          Saved results from {formatTimestamp(run.info.startedAtMs)}. The files may have changed since then;
-          compare again to check them as they are now.
+        <p
+          className="truncate border-b border-line bg-sunken px-4 py-1.5"
+          title="The files may have changed since these results were saved. Compare again to check them as they are now."
+        >
+          Saved results from {formatTimestamp(run.info.startedAtMs)}. The files may have changed since.
         </p>
       )}
       {run.phase === "finished" && run.historyProblem !== null && (
