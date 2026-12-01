@@ -383,6 +383,7 @@ kbd {
   border: 1px solid var(--line-strong);
   border-radius: 4px;
   cursor: pointer;
+  min-width: 5.5em;
 }
 .copy:hover {
   background: var(--code-bg);
@@ -528,5 +529,10 @@ kbd {
   }
   .file .button {
     width: 100%;
+  }
+  /* Reserve the version line (button, row gap, one line of meta text) so nothing moves when it arrives. */
+  .cta {
+    min-height: calc(44px + 12px + 1.6 * var(--text-sm));
+    align-content: flex-start;
   }
 }
