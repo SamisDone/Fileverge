@@ -49,6 +49,11 @@ Windows 10 and 11, and Linux (x86-64).
 - History keeps past comparisons with their results on this computer. Open one to browse and export
   it, clearly marked as saved results, or compare the same locations again with the same settings.
 
+### Identity
+
+- The Fileverge mark, two folder trees mirrored across the line where they are compared, as the
+  app icon, in the title bar and in HTML reports.
+
 ### Settings
 
 - Light, dark or system theme; default preset; letter-case policy; how many files are verified at
@@ -58,7 +63,6 @@ Windows 10 and 11, and Linux (x86-64).
 ### Known limitations
 
 - The installers are not code-signed yet, so Windows SmartScreen may warn on first run.
-- The name and icon are provisional until the branding review is complete.
 - Text is detected as UTF-8 or UTF-16 with a byte order mark; other encodings (such as Windows-1252)
   get the binary summary rather than a guessed text diff.
 - Names that look the same but are encoded differently (Unicode NFC and NFD) are treated as different

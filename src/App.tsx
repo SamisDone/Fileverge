@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { ComparisonInfo } from "./bindings/ComparisonInfo";
 import type { ComparisonType } from "./bindings/ComparisonType";
 import type { Preset } from "./bindings/Preset";
+import { BrandMark } from "./components/BrandMark";
 import { History } from "./components/History";
 import { NewComparison } from "./components/NewComparison";
 import { SettingsScreen } from "./components/SettingsScreen";
@@ -113,7 +114,10 @@ export function App() {
   return (
     <div className="flex h-full flex-col">
       <header className="flex h-9 shrink-0 items-stretch gap-1 border-b border-line bg-panel px-4">
-        <span className="mr-4 flex items-center font-semibold tracking-tight">Fileverge</span>
+        <span className="mr-4 flex items-center gap-1.5 font-semibold tracking-tight">
+          <BrandMark />
+          Fileverge
+        </span>
         <nav aria-label="Main" className="flex flex-1 items-stretch">
           {tab("new", "New comparison", "Ctrl+N")}
           {run !== null && tab("workspace", running ? "Comparing…" : "Results")}

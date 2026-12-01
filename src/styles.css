@@ -19,6 +19,8 @@
   --accent-text: #ffffff;
   --focus: #3b78c4;
   --selected: #dce7f3;
+  /* The logo's green (branding/build.py); the logo only, never a status. */
+  --brand: #1e6b5a;
 
   --identical: #237a46;
   --different: #94600b;
@@ -48,6 +50,7 @@
     --accent-text: #0d1116;
     --focus: #6aa2e0;
     --selected: #1f3247;
+    --brand: #5cbf9f;
 
     --identical: #5cbf85;
     --different: #e0a645;
@@ -75,6 +78,7 @@
   --accent-text: #0d1116;
   --focus: #6aa2e0;
   --selected: #1f3247;
+  --brand: #5cbf9f;
 
   --identical: #5cbf85;
   --different: #e0a645;
@@ -100,6 +104,7 @@
   --color-accent-text: var(--accent-text);
   --color-focus: var(--focus);
   --color-selected: var(--selected);
+  --color-brand: var(--brand);
   --color-identical: var(--identical);
   --color-different: var(--different);
   --color-one-side: var(--one-side);
