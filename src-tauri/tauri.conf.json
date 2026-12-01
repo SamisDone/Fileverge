@@ -27,6 +27,7 @@
     "active": true,
     "targets": ["nsis", "deb", "appimage"],
     "publisher": "Fileverge",
+    "license": "MIT",
     "homepage": "https://github.com/SamisDone/Fileverge",
     "category": "Utility",
     "shortDescription": "Compare files and folders and verify copies",

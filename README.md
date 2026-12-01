@@ -206,3 +206,8 @@ src               React + Tailwind interface. Displays and coordinates; performs
                   pages it shows.
 src/bindings      TypeScript types generated from Rust by ts-rs. Do not edit by hand.
 ```
+
+## License
+
+Fileverge is released under the [MIT License](LICENSE). The wordmark's letterforms come from Inter Tight,
+used under the SIL Open Font License 1.1 (see [docs/brand.md](docs/brand.md)).
