@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://fileverge.pages.dev/sitemap.xml

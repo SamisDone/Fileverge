@@ -26,7 +26,7 @@
   "bundle": {
     "active": true,
     "targets": ["nsis", "deb", "appimage"],
-    "publisher": "Fileverge",
+    "publisher": "Samonwita Sarker",
     "license": "MIT",
     "homepage": "https://github.com/SamisDone/Fileverge",
     "category": "Utility",

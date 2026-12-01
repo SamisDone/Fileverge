@@ -8,3 +8,4 @@ PRD.md
 branding/wordmark.json
 branding/svg
 crates/engine/src/brand
+docs/media/banner-*.svg

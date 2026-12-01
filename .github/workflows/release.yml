@@ -67,3 +67,35 @@ jobs:
             target/release/bundle/deb/*.deb
             target/release/bundle/appimage/*.AppImage
           if-no-files-found: error
+
+  checksums:
+    name: Add checksums to the draft
+    needs: installers
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v8
+        with:
+          script: |
+            const crypto = require('node:crypto')
+            const { owner, repo } = context.repo
+            const tag = context.ref.replace('refs/tags/', '')
+            // A draft can't be fetched by its tag, so it is found in the list.
+            const releases = await github.paginate(github.rest.repos.listReleases, { owner, repo })
+            const release = releases.find((r) => r.tag_name === tag)
+            if (!release) throw new Error(`No release for ${tag}`)
+            const lines = []
+            for (const asset of release.assets.sort((a, b) => a.name.localeCompare(b.name))) {
+              const { data } = await github.rest.repos.getReleaseAsset({
+                owner,
+                repo,
+                asset_id: asset.id,
+                headers: { accept: 'application/octet-stream' },
+              })
+              const hash = crypto.createHash('sha256').update(Buffer.from(data)).digest('hex')
+              lines.push(`${hash}  ${asset.name}`)
+            }
+            // The website reads these lines. A re-run replaces the list instead of adding another.
+            const notes = (release.body ?? '').split('\n## SHA-256 checksums')[0].trimEnd()
+            const checksums = ['## SHA-256 checksums', '', '```', ...lines, '```'].join('\n')
+            await github.rest.repos.updateRelease({ owner, repo, release_id: release.id, body: `${notes}\n\n${checksums}\n` })

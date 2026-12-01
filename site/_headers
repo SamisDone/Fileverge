@@ -1,0 +1,28 @@
+# Cloudflare Pages joins the values when several rules set the same header,
+# so Cache-Control is set only on paths that don't overlap.
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()
+  Content-Security-Policy: default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src https://api.github.com; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
+
+# The page always revalidates, so a new release of the site shows at once.
+/
+  Cache-Control: public, max-age=0, must-revalidate
+/index.html
+  Cache-Control: public, max-age=0, must-revalidate
+
+# No build step means no hashed file names: keep CSS and JS short-lived.
+/style.css
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+/main.js
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+
+# Images are cached for 30 days. Give a changed image a new file name.
+/img/*
+  Cache-Control: public, max-age=2592000
+/icon.svg
+  Cache-Control: public, max-age=2592000
+/icon-256.png
+  Cache-Control: public, max-age=2592000

@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Fileverge: do these copies really match?</title>
+    <meta
+      name="description"
+      content="A desktop app for Windows and Linux that compares two folders or two files, reads both copies to check their contents, and tells you exactly what differs and why. It never changes your files."
+    />
+    <link rel="canonical" href="https://fileverge.pages.dev/" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f4f5f6" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#15181c" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icon-256.png" />
+    <link rel="stylesheet" href="style.css" />
+    <script src="main.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <main id="main">
+      <header class="wrap hero">
+        <img class="hero-icon" src="icon.svg" alt="" width="64" height="64" />
+        <h1 id="title">Fileverge</h1>
+        <p class="tagline">Do these copies really match?</p>
+        <p class="lead">
+          A desktop app for Windows and Linux that compares two folders or two files. It reads both copies,
+          checks that their contents are the same, and tells you what differs and why. It never changes, moves
+          or deletes anything.
+        </p>
+        <div class="cta">
+          <a
+            class="button primary"
+            id="hero-download"
+            href="https://github.com/SamisDone/Fileverge/releases/latest"
+            >Download from GitHub</a
+          >
+          <p class="cta-meta" id="hero-meta" hidden></p>
+        </div>
+        <p class="cta-other"><a href="#download">All downloads and checksums</a></p>
+        <picture>
+          <source srcset="img/home-light.webp" media="(prefers-color-scheme: light)" />
+          <img
+            class="shot"
+            src="img/home-dark.webp"
+            width="1500"
+            height="950"
+            fetchpriority="high"
+            alt="Fileverge's results for a backup check of a Documents folder. The verdict reads: the backup does not match the original, 1 file could not be compared, 3 different, 6 missing from the backup. Below are status filters with counts and a table of every file with its status, sizes, dates and the reason for its status."
+          />
+        </picture>
+      </header>
+
+      <section class="wrap section prose" aria-labelledby="problem">
+        <h2 id="problem">The problem</h2>
+        <p>
+          Copying files is easy. Knowing that the copy is complete is not. A backup drive can be missing the
+          files added since last month, a copy can stop halfway through a large video, and a file that another
+          program had open may not have been copied at all.
+        </p>
+        <p>
+          Most tools compare names, sizes and dates, which can all look right while the contents are wrong.
+          Fileverge reads both copies of every file that could be the same, compares their SHA-256 hashes, and
+          only calls a file identical when that check succeeded. Everything else gets a status and a reason
+          you can read.
+        </p>
+      </section>
+
+      <section class="wrap section" id="how" aria-labelledby="how-title">
+        <h2 id="how-title">How it works</h2>
+        <ol class="steps">
+          <li class="step">
+            <div class="step-text">
+              <h3><span class="step-num">1</span> Choose</h3>
+              <p>
+                Drop two folders or two files onto the window, paste their paths, or browse for them. Pick
+                what the comparison is for: <strong>General</strong>, <strong>Backup verification</strong>,
+                where the left side is the original, or <strong>Developer project</strong>, which leaves out
+                version control and build folders. Then press <kbd>Ctrl</kbd> <kbd>Enter</kbd>.
+              </p>
+            </div>
+            <picture>
+              <source srcset="img/choose-light.webp" media="(prefers-color-scheme: light)" />
+              <img
+                class="shot"
+                src="img/choose-dark.webp"
+                width="1500"
+                height="950"
+                loading="lazy"
+                decoding="async"
+                alt="The New comparison screen with C:\Users\Alex\Documents on the left and E:\Backup\Documents on the right, the Backup verification preset chosen, and a Compare button."
+              />
+            </picture>
+          </li>
+          <li class="step">
+            <div class="step-text">
+              <h3><span class="step-num">2</span> Read the verdict</h3>
+              <p>
+                One sentence says whether the copies match. Below it, every file has a status: identical,
+                different, only on one side, unable to compare, skipped or excluded. Filter by status, search
+                paths, and select a file to see its sizes, dates and hashes on both sides.
+              </p>
+            </div>
+            <picture>
+              <source srcset="img/details-light.webp" media="(prefers-color-scheme: light)" />
+              <img
+                class="shot"
+                src="img/details-dark.webp"
+                width="1500"
+                height="950"
+                loading="lazy"
+                decoding="async"
+                alt="The results filtered to the 11 files that are not identical: receipts and photos missing from the backup, a spreadsheet and a thesis chapter that differ, and a tax return that could not be compared because another program had it open. The details panel shows one missing receipt."
+              />
+            </picture>
+          </li>
+          <li class="step">
+            <div class="step-text">
+              <h3><span class="step-num">3</span> See the difference</h3>
+              <p>
+                Open a file that differs. Text files are shown side by side with the changed words marked, and
+                <kbd>Alt</kbd> <kbd>↓</kbd> jumps to the next change. For other files, Fileverge shows where
+                their contents first differ.
+              </p>
+            </div>
+            <picture>
+              <source srcset="img/diff-light.webp" media="(prefers-color-scheme: light)" />
+              <img
+                class="shot"
+                src="img/diff-dark.webp"
+                width="1500"
+                height="950"
+                loading="lazy"
+                decoding="async"
+                alt="Two versions of chapter-3.md side by side. One line differs in a single word, twelve against ten, and three lines exist only in the original."
+              />
+            </picture>
+          </li>
+        </ol>
+        <figure class="figure">
+          <picture>
+            <source srcset="img/tour-light.webp" media="(prefers-color-scheme: light)" />
+            <img
+              class="shot"
+              src="img/tour-dark.webp"
+              width="1000"
+              height="633"
+              loading="lazy"
+              decoding="async"
+              alt="An animation of a backup check: the two folders are chosen, the comparison scans and verifies the files, the results appear, they are filtered to the files that are not identical, and a changed text file is opened."
+            />
+          </picture>
+          <figcaption>A backup check, from choosing the folders to the line that changed.</figcaption>
+        </figure>
+      </section>
+
+      <section class="wrap section" id="features" aria-labelledby="features-title">
+        <h2 id="features-title">Features</h2>
+        <ul class="features">
+          <li>
+            <strong>Checked by content.</strong> Files of the same size are read in full and compared by
+            SHA-256. A file is only identical when both copies were read and matched.
+          </li>
+          <li>
+            <strong>Every result has a reason.</strong> Different size, same size but different content,
+            missing on one side, permission denied, in use by another program, or changed while it was being
+            compared.
+          </li>
+          <li>
+            <strong>Read-only.</strong> Fileverge never writes to the folders it compares. Symbolic links are
+            listed and not followed, so a link can't lead the comparison outside the folder you chose.
+          </li>
+          <li>
+            <strong>Exclusion rules you can see.</strong> Leave out <code>node_modules/</code>,
+            <code>*.tmp</code> or anything else, per preset. Excluded items are still listed and counted, so
+            nothing disappears silently.
+          </li>
+          <li>
+            <strong>Reports to keep or share.</strong> Export the results as a single HTML file that opens in
+            any browser, or as a CSV spreadsheet. Both state the settings used, and cancelled runs are marked
+            incomplete.
+          </li>
+          <li>
+            <strong>History.</strong> Past comparisons are kept with their results. Open one to read or export
+            it, or run it again with the same settings.
+          </li>
+          <li>
+            <strong>Built for large folders.</strong> In our test, 100,000 files (5 GB) were compared in about
+            4 seconds on a laptop SSD with the files already cached, using 208 MB of memory. Cancelling stops
+            at once.
+          </li>
+          <li>
+            <strong>Stays on your computer.</strong> No account, no server, no telemetry. It works offline.
+          </li>
+        </ul>
+        <figure class="figure">
+          <picture>
+            <source srcset="img/report-light.webp" media="(prefers-color-scheme: light)" />
+            <img
+              class="shot"
+              src="img/report-dark.webp"
+              width="1375"
+              height="1100"
+              loading="lazy"
+              decoding="async"
+              alt="An HTML report of the same backup check: the verdict, both locations, a summary table with the counts for each status, the settings used, and the file that could not be compared with the system's message."
+            />
+          </picture>
+          <figcaption>
+            An exported HTML report. It is one file with no scripts, and it prints well.
+          </figcaption>
+        </figure>
+      </section>
+
+      <section class="wrap section" id="download" aria-labelledby="download-title">
+        <h2 id="download-title">Download</h2>
+        <p class="release-line" id="release-line" hidden></p>
+        <p class="release-line" id="release-fallback" hidden>
+          The version, file sizes and checksums couldn't be loaded. Every file and its checksum is on the
+          <a href="https://github.com/SamisDone/Fileverge/releases/latest">release page on GitHub</a>.
+        </p>
+        <noscript
+          ><p class="release-line">
+            Every file and its SHA-256 checksum is on the
+            <a href="https://github.com/SamisDone/Fileverge/releases/latest">release page on GitHub</a>.
+          </p></noscript
+        >
+
+        <div class="platforms">
+          <div class="platform">
+            <h3>Windows</h3>
+            <p class="requires">Windows 10 or 11, 64-bit</p>
+            <div class="file">
+              <a
+                class="button primary"
+                data-asset="exe"
+                href="https://github.com/SamisDone/Fileverge/releases/latest"
+                >Download the installer (.exe)</a
+              >
+              <p class="file-note">Installs for your account. No administrator rights needed.</p>
+              <dl class="file-meta" data-meta="exe" hidden>
+                <dt>File</dt>
+                <dd data-name="exe"></dd>
+                <dt>Size</dt>
+                <dd data-size="exe"></dd>
+                <dt>SHA-256</dt>
+                <dd class="hash">
+                  <code data-sha="exe"></code>
+                  <button type="button" class="copy" data-copy="exe">Copy</button>
+                </dd>
+              </dl>
+            </div>
+          </div>
+
+          <div class="platform">
+            <h3>Linux</h3>
+            <p class="requires">64-bit, glibc 2.35 or newer: Ubuntu 22.04, Debian 12, Fedora 36 and later</p>
+            <div class="file">
+              <a
+                class="button primary"
+                data-asset="appimage"
+                href="https://github.com/SamisDone/Fileverge/releases/latest"
+                >Download the AppImage</a
+              >
+              <p class="file-note">Runs on most distributions without installing anything.</p>
+              <dl class="file-meta" data-meta="appimage" hidden>
+                <dt>File</dt>
+                <dd data-name="appimage"></dd>
+                <dt>Size</dt>
+                <dd data-size="appimage"></dd>
+                <dt>SHA-256</dt>
+                <dd class="hash">
+                  <code data-sha="appimage"></code>
+                  <button type="button" class="copy" data-copy="appimage">Copy</button>
+                </dd>
+              </dl>
+            </div>
+            <div class="file">
+              <a
+                class="link-strong"
+                data-asset="deb"
+                href="https://github.com/SamisDone/Fileverge/releases/latest"
+                >Debian package (.deb)</a
+              >
+              <p class="file-note">For Ubuntu, Debian, Linux Mint, Pop!_OS and other Debian-based systems.</p>
+              <dl class="file-meta" data-meta="deb" hidden>
+                <dt>File</dt>
+                <dd data-name="deb"></dd>
+                <dt>Size</dt>
+                <dd data-size="deb"></dd>
+                <dt>SHA-256</dt>
+                <dd class="hash">
+                  <code data-sha="deb"></code>
+                  <button type="button" class="copy" data-copy="deb">Copy</button>
+                </dd>
+              </dl>
+            </div>
+          </div>
+        </div>
+        <p class="status" role="status" id="copy-status"></p>
+      </section>
+
+      <section class="wrap section" id="install" aria-labelledby="install-title">
+        <h2 id="install-title">Install</h2>
+
+        <div class="install">
+          <h3 id="install-windows">Windows</h3>
+          <ol class="howto">
+            <li>
+              Download the installer (<code data-name="exe">Fileverge_0.1.0_x64-setup.exe</code>) and open it.
+            </li>
+            <li>
+              <p>
+                Windows may show a blue screen that says <strong>Windows protected your PC</strong>. Click
+                <strong>More info</strong>, then <strong>Run anyway</strong>.
+              </p>
+              <p>
+                This isn't a malware warning. SmartScreen shows it for apps that aren't signed with a paid
+                certificate and haven't been downloaded by many people yet, and Fileverge's installer isn't
+                signed. To check that your download is the real one, compare its checksum with the one above.
+                In PowerShell:
+              </p>
+              <pre><code>Get-FileHash .\<span data-name="exe">Fileverge_0.1.0_x64-setup.exe</span></code></pre>
+            </li>
+            <li>Follow the installer. Fileverge installs for your account only.</li>
+            <li>
+              Fileverge needs Microsoft Edge WebView2, which Windows 11 and up-to-date Windows 10 already
+              have. If it's missing, the installer downloads it once. Fileverge itself never goes online.
+            </li>
+          </ol>
+          <p>To update, install the new version over the old one. Your settings and history are kept.</p>
+        </div>
+
+        <div class="install">
+          <h3 id="install-linux">Linux</h3>
+          <p>Open a terminal in the folder you downloaded to.</p>
+
+          <h4>AppImage</h4>
+          <p>Make it executable, then start it:</p>
+          <pre><code>chmod +x <span data-name="appimage">Fileverge_0.1.0_amd64.AppImage</span>
+./<span data-name="appimage">Fileverge_0.1.0_amd64.AppImage</span></code></pre>
+          <p>
+            If it doesn't start, your system is missing FUSE 2, which AppImages use. Install
+            <code>libfuse2</code> on Ubuntu 22.04, or <code>libfuse2t64</code> on Ubuntu 24.04 and later.
+          </p>
+
+          <h4>Debian package</h4>
+          <p>
+            Install it with apt so the libraries it needs come with it, then open Fileverge from your app
+            menu:
+          </p>
+          <pre><code>sudo apt install ./<span data-name="deb">Fileverge_0.1.0_amd64.deb</span></code></pre>
+          <p>
+            To check a download first, run <code>sha256sum</code> on it and compare the result with the
+            checksum above. To update, install the new <code>.deb</code> the same way or replace the AppImage.
+            Your settings and history are kept.
+          </p>
+        </div>
+      </section>
+
+      <section class="wrap section" id="faq" aria-labelledby="faq-title">
+        <h2 id="faq-title">FAQ</h2>
+        <div class="faq">
+          <details>
+            <summary>Can Fileverge change or delete my files?</summary>
+            <p>
+              No. It only opens files for reading. It has no copy, sync, merge or delete function, and it
+              refuses to save a report inside a folder it compared, so the folder stays exactly as it was. The
+              only files it writes are its own settings and history, and the reports you export.
+            </p>
+          </details>
+          <details>
+            <summary>Why does a file say "Unable to compare"?</summary>
+            <p>
+              Fileverge couldn't read both copies completely, so it won't guess. The details panel says why:
+              permission denied, the file was in use by another program, it disappeared, or it changed while
+              it was being read. The comparison carries on with the other files. Close the program holding the
+              file, or fix the permission, and compare again.
+            </p>
+          </details>
+          <details>
+            <summary>Two files are identical but their dates differ. Is that a problem?</summary>
+            <p>
+              No. The contents were checked and match. Copying often changes the modification time, and FAT32
+              drives store it only to the nearest two seconds, so Fileverge notes a time difference larger
+              than two seconds but never treats it as a different file.
+            </p>
+          </details>
+          <details>
+            <summary>Where are my settings and history stored?</summary>
+            <p>In one SQLite file, <code>fileverge.sqlite3</code>, on your own computer:</p>
+            <ul>
+              <li>Windows: <code>%APPDATA%\app.fileverge.desktop</code></li>
+              <li>Linux: <code>~/.local/share/app.fileverge.desktop</code></li>
+            </ul>
+            <p>
+              History keeps each comparison's results (paths, sizes, dates, hashes), never the contents of
+              your files. Settings lets you choose how many comparisons are kept, and History can clear them.
+            </p>
+          </details>
+          <details>
+            <summary>Can it compare a network drive or a USB drive?</summary>
+            <p>
+              Yes. Anything that shows up as a folder can be compared. A slow drive takes longer to read, and
+              if a drive is disconnected during the comparison, the files that could no longer be read are
+              marked as unable to compare rather than identical.
+            </p>
+          </details>
+          <details>
+            <summary>How do I uninstall it?</summary>
+            <p>
+              <strong>Windows:</strong> open <strong>Settings → Apps → Installed apps</strong> and uninstall
+              Fileverge. Your settings and history stay in <code>%APPDATA%\app.fileverge.desktop</code> in
+              case you reinstall, unless you tick the option to delete the application data. You can also
+              delete that folder yourself.
+            </p>
+            <p>
+              <strong>Linux:</strong> run <code>sudo apt remove fileverge</code>, or delete the AppImage. Your
+              settings and history stay in <code>~/.local/share/app.fileverge.desktop</code>; delete that
+              folder to remove them too.
+            </p>
+          </details>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <div class="wrap foot-row">
+        <p>Fileverge is free and open source under the MIT License.</p>
+        <ul>
+          <li><a href="https://github.com/SamisDone/Fileverge">Source code</a></li>
+          <li><a href="https://github.com/SamisDone/Fileverge/issues">Report an issue</a></li>
+          <li><a href="https://github.com/SamisDone/Fileverge/blob/main/LICENSE">License</a></li>
+        </ul>
+      </div>
+    </footer>
+  </body>
+</html>
