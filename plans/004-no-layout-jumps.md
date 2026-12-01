@@ -28,7 +28,7 @@
 
 ## Execution note (2026-12-01)
 
-Measured in headless Edge at 390px, the target in step 2 moved the jump instead of removing it. `.cta` wraps, so with a `min-height` its one flex line stretched and the button sat 18px lower until the version line appeared. The executed rule adds `align-content: flex-start` and reserves `1.6 * var(--text-sm)`, the meta text's own line height, instead of `1.6em`, which was 3px too tall. Result: the button stays at 346.8px and the link at 437.2px before and after the line appears, and the Copy button stays 77px wide in both states (it was 54px, then 66px).
+Measured in headless Edge at 390px, the target in step 2 moved the jump instead of removing it. `.cta` wraps, so with a `min-height` its one flex line stretched and the button sat 18px lower until the version line appeared. The executed rule adds `align-content: flex-start` and reserves `1.6 * var(--text-sm)`, the meta text's own line height, instead of `1.6em`, which was 3px too tall. Result at 390px: the button stays at 404.4px and the link at 494.8px before and after the line appears, and the Copy button stays 77px wide in both states (it was 54px, then 66px).
 
 ## Steps
 
