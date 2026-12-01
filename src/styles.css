@@ -3,6 +3,8 @@
 /*
  * Design tokens. Light and dark are tuned separately rather than inverted (PRD §9.6).
  * Status hues: identical green, different amber, one-side blue, unable red, neutral grey (PRD §9.4).
+ * Text diffs reuse them: changed lines are amber like "Different", lines on one side only are blue.
+ * Diff tints are opaque so sticky line numbers can share them.
  */
 :root {
   color-scheme: light;
@@ -23,6 +25,11 @@
   --one-side: #2a62a8;
   --unable: #b42a2a;
   --neutral: #68707a;
+
+  --diff-changed: #fbf1dc;
+  --diff-changed-strong: #f1d499;
+  --diff-one-side: #e5eef9;
+  --diff-filler: #eef0f2;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -45,6 +52,11 @@
     --one-side: #6ea6e8;
     --unable: #ec7a7a;
     --neutral: #959ea8;
+
+    --diff-changed: #2c2619;
+    --diff-changed-strong: #5c4519;
+    --diff-one-side: #19293c;
+    --diff-filler: #17191d;
   }
 }
 
@@ -65,6 +77,10 @@
   --color-one-side: var(--one-side);
   --color-unable: var(--unable);
   --color-neutral: var(--neutral);
+  --color-diff-changed: var(--diff-changed);
+  --color-diff-changed-strong: var(--diff-changed-strong);
+  --color-diff-one-side: var(--diff-one-side);
+  --color-diff-filler: var(--diff-filler);
 
   --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, Ubuntu, Cantarell, "Noto Sans", sans-serif;
   --font-mono: "Cascadia Mono", Consolas, "DejaVu Sans Mono", "Liberation Mono", ui-monospace, monospace;

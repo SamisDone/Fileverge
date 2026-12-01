@@ -428,3 +428,74 @@ fn reasons_serialise_in_the_shape_the_frontend_expects() {
         serde_json::json!({ "kind": "nameCaseDiffers", "rightName": "a.txt" })
     );
 }
+
+fn index_of(report: &ComparisonReport, path: &str) -> usize {
+    report.records.iter().position(|r| r.relative_path == path).unwrap_or_else(|| panic!("no record for {path}"))
+}
+
+#[test]
+fn inspects_differing_files_found_by_a_comparison() {
+    let f = Fixture::new();
+    f.write(Side::Left, "src/app.rs", b"fn main() {\n    run(1);\n}\n");
+    f.write(Side::Right, "src/app.rs", b"fn main() {\n    run(2);\n}\n");
+    f.write(Side::Left, "image.bin", b"\x89PNG\x00\x01\x02");
+    f.write(Side::Right, "image.bin", b"\x89PNG\x00\x01\x03");
+    f.both("same.txt", b"same");
+    f.write(Side::Left, "only-left.txt", b"left");
+    f.mkdir(Side::Left, "left-folder");
+    f.write(Side::Left, "Case.txt", b"one\n");
+    f.write(Side::Right, "case.txt", b"two\n");
+    let options = CompareOptions { case_policy: CasePolicy::Insensitive, ..CompareOptions::default() };
+    let report = f.run_with(&options, &CancelToken::new(), &|_| {});
+    let cancel = CancelToken::new();
+
+    let Inspection::Text { blocks, .. } = inspect(&report, index_of(&report, "src/app.rs"), &cancel).unwrap() else {
+        panic!("expected a text diff");
+    };
+    let kinds: Vec<_> = blocks.iter().map(|b| b.kind).collect();
+    assert_eq!(kinds, [BlockKind::Equal, BlockKind::Changed, BlockKind::Equal]);
+
+    let binary = inspect(&report, index_of(&report, "image.bin"), &cancel).unwrap();
+    assert_eq!(
+        binary,
+        Inspection::Binary {
+            left: ContentKind::Binary,
+            right: ContentKind::Binary,
+            difference: ByteDifference::At { offset: 6 },
+        }
+    );
+
+    // The right file is found under its own spelling.
+    assert!(matches!(inspect(&report, index_of(&report, "Case.txt"), &cancel), Ok(Inspection::Text { .. })));
+
+    for path in ["same.txt", "only-left.txt", "left-folder"] {
+        let index = index_of(&report, path);
+        assert!(!is_inspectable(&report.records[index]), "{path}");
+        assert_eq!(inspect(&report, index, &cancel), Err(InspectError::NotInspectable), "{path}");
+    }
+    assert_eq!(inspect(&report, report.records.len(), &cancel), Err(InspectError::NotInspectable));
+}
+
+#[test]
+fn inspection_refuses_to_show_a_file_edited_after_the_comparison() {
+    let f = Fixture::new();
+    f.write(Side::Left, "notes.txt", b"draft\n");
+    let right = f.write(Side::Right, "notes.txt", b"final\n");
+    let report = f.run();
+    fs::write(&right, b"final, edited later\n").unwrap();
+    let result = inspect(&report, index_of(&report, "notes.txt"), &CancelToken::new());
+    assert_eq!(result, Err(InspectError::Changed { side: Side::Right }));
+}
+
+#[test]
+fn inspection_never_modifies_either_file() {
+    let f = Fixture::new();
+    let left = f.write(Side::Left, "a.txt", b"one\r\ntwo\r\n");
+    let right = f.write(Side::Right, "a.txt", b"one\ntwo\nthree\n");
+    let report = f.run();
+    let before = [fs::metadata(&left).unwrap(), fs::metadata(&right).unwrap()].map(|m| (m.len(), m.modified().ok()));
+    inspect(&report, index_of(&report, "a.txt"), &CancelToken::new()).unwrap();
+    let after = [fs::metadata(&left).unwrap(), fs::metadata(&right).unwrap()].map(|m| (m.len(), m.modified().ok()));
+    assert_eq!(before, after);
+    assert_eq!(fs::read(&left).unwrap(), b"one\r\ntwo\r\n");
+}

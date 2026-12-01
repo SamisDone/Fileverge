@@ -1,12 +1,17 @@
 // Every user-facing sentence about statuses, reasons and errors lives here.
 import type { CommandError } from "../bindings/CommandError";
 import type { ComparisonStatus } from "../bindings/ComparisonStatus";
+import type { ContentKind } from "../bindings/ContentKind";
+import type { InspectError } from "../bindings/InspectError";
 import type { IoProblem } from "../bindings/IoProblem";
+import type { LineEndings } from "../bindings/LineEndings";
 import type { Note } from "../bindings/Note";
 import type { Reason } from "../bindings/Reason";
 import type { SelectionError } from "../bindings/SelectionError";
 import type { Side } from "../bindings/Side";
+import type { TextEncoding } from "../bindings/TextEncoding";
 import { CommandFailure } from "./api";
+import { formatBytes } from "./format";
 
 export type StatusTone = "identical" | "different" | "oneSide" | "unable" | "neutral";
 
@@ -101,9 +106,54 @@ export function describeError(error: unknown): string {
       return "The comparison is still running.";
     case "noEntry":
       return "That side has no file or folder for this result.";
+    case "inspect":
+      return describeInspectError(commandError.error);
     case "system":
       return commandError.message;
     case "internal":
       return `Something went wrong: ${commandError.message}`;
+  }
+}
+
+export function describeInspectError(error: InspectError): string {
+  switch (error.kind) {
+    case "notInspectable":
+      return "Only two files with different contents can be compared line by line.";
+    case "changed":
+      return `The ${side(error.side)} file has changed since the comparison. Compare again to see its current state.`;
+    case "io": {
+      const detail = error.problem === "other" ? `: ${error.message}` : "";
+      return `Could not read the ${side(error.side)} file — ${PROBLEM[error.problem]}${detail}`;
+    }
+    case "cancelled":
+      return "Reading the files was stopped.";
+  }
+}
+
+export const ENCODING: Record<TextEncoding, string> = {
+  utf8: "UTF-8",
+  utf8Bom: "UTF-8 with BOM",
+  utf16Le: "UTF-16 LE",
+  utf16Be: "UTF-16 BE",
+};
+
+export const LINE_ENDINGS: Record<LineEndings, string> = {
+  none: "no line breaks",
+  lf: "LF",
+  crLf: "CRLF",
+  cr: "CR",
+  mixed: "mixed line breaks",
+};
+
+export function describeContent(content: ContentKind): string {
+  switch (content.kind) {
+    case "text":
+      return `Text (${ENCODING[content.encoding]})`;
+    case "binary":
+      return "Binary data";
+    case "unknownEncoding":
+      return "Not UTF-8 or UTF-16 text";
+    case "tooLarge":
+      return `Over ${formatBytes(content.limit)}, not read as text`;
   }
 }

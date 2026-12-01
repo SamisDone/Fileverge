@@ -17,13 +17,15 @@ const KIND: Record<EntryKind, string> = {
 
 interface Props {
   row: ResultRow | null;
+  /** Opens the contents of a result whose two files differ. */
+  onInspect: (row: ResultRow) => void;
   onReveal: (row: ResultRow, side: Side) => void;
   onCopy: (text: string, what: string) => void;
   onClose: () => void;
 }
 
-/** Everything known about one result (PRD §9.3). Side-by-side text diffs arrive in Phase 3. */
-export function DetailsPanel({ row, onReveal, onCopy, onClose }: Props) {
+/** Everything known about one result (PRD §9.3). File contents open in their own view. */
+export function DetailsPanel({ row, onInspect, onReveal, onCopy, onClose }: Props) {
   return (
     <aside aria-label="Details" className="flex h-full min-w-0 flex-col bg-panel">
       <div className="flex h-9 shrink-0 items-center justify-between border-b border-line px-3">
@@ -52,13 +54,18 @@ export function DetailsPanel({ row, onReveal, onCopy, onClose }: Props) {
       {row === null ? (
         <p className="p-3 text-muted">Select a result to see its details.</p>
       ) : (
-        <RowDetails row={row} onReveal={onReveal} onCopy={onCopy} />
+        <RowDetails row={row} onInspect={onInspect} onReveal={onReveal} onCopy={onCopy} />
       )}
     </aside>
   );
 }
 
-function RowDetails({ row, onReveal, onCopy }: { row: ResultRow } & Pick<Props, "onReveal" | "onCopy">) {
+function RowDetails({
+  row,
+  onInspect,
+  onReveal,
+  onCopy,
+}: { row: ResultRow } & Pick<Props, "onInspect" | "onReveal" | "onCopy">) {
   const { record } = row;
   const { label, tone } = STATUS[record.status];
   const { name, folder } = splitPath(record.relativePath);
@@ -88,6 +95,18 @@ function RowDetails({ row, onReveal, onCopy }: { row: ResultRow } & Pick<Props, 
             <li key={i}>{describeNote(note)}</li>
           ))}
         </ul>
+      )}
+      {row.inspectable && (
+        <button
+          type="button"
+          title="Show how the contents differ (Enter)"
+          onClick={() => {
+            onInspect(row);
+          }}
+          className="mt-2.5 h-7 rounded border border-accent bg-accent px-2.5 text-accent-text hover:opacity-90"
+        >
+          Compare contents
+        </button>
       )}
 
       <SideDetails

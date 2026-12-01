@@ -7,6 +7,7 @@
 mod cancel;
 mod compare;
 mod hash;
+mod inspect;
 mod io_problem;
 mod matching;
 mod model;
@@ -21,6 +22,10 @@ use std::time::Instant;
 pub use cancel::CancelToken;
 pub use compare::{CompareOutput, MAX_CONCURRENCY, MODIFIED_TIME_TOLERANCE, compare_manifests};
 pub use hash::{Expected, HASH_BUFFER_BYTES, HashError, hash_file};
+pub use inspect::{
+    BlockKind, ByteDifference, ContentKind, DiffBlock, InspectError, Inspection, LineEndings, LinePair, MAX_TEXT_BYTES,
+    Span, TextDifference, TextEncoding, TextSide, inspect, is_inspectable,
+};
 pub use matching::{ROOT_DISPLAY_PATH, display_path};
 pub use model::*;
 pub use query::{ResultQuery, ResultView, SortDirection, SortKey, StatusCounts};

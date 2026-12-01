@@ -8,8 +8,8 @@ use std::time::{Duration, Instant};
 use std::sync::Arc;
 
 use fileverge_engine::{
-    CancelToken, CompareOptions, ComparisonType, Outcome, Progress, ResultQuery, ResultRecord, SelectionError, Side,
-    StatusCounts, Summary,
+    CancelToken, CompareOptions, ComparisonType, InspectError, Inspection, Outcome, Progress, ResultQuery,
+    ResultRecord, SelectionError, Side, StatusCounts, Summary,
 };
 use serde::Serialize;
 use tauri::ipc::Channel;
@@ -17,7 +17,7 @@ use tauri::{AppHandle, State};
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use ts_rs::TS;
 
-use crate::comparisons::{Comparisons, Finished, Lookup};
+use crate::comparisons::{Comparisons, CurrentInspection, Finished, Lookup};
 
 /// Progress events are sent at most this often; the engine reports far more frequently.
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(80);
@@ -34,6 +34,10 @@ pub enum CommandError {
     StillRunning,
     /// The result has no entry on the requested side.
     NoEntry,
+    /// The files of a result could not be inspected.
+    Inspect {
+        error: InspectError,
+    },
     /// The operating system refused an action (opening a folder, using the clipboard).
     System {
         message: String,
@@ -80,6 +84,8 @@ pub struct ResultRow {
     /// Full paths of the entries, where present.
     pub left_path: Option<String>,
     pub right_path: Option<String>,
+    /// Two files with differing content, which `inspect_entry` can explain.
+    pub inspectable: bool,
 }
 
 #[derive(Serialize, TS)]
@@ -201,11 +207,13 @@ pub async fn query_results(
             .iter()
             .map(|&index| {
                 let i = index as usize;
+                let record = &report.records[i];
                 ResultRow {
                     index,
-                    record: report.records[i].clone(),
+                    record: record.clone(),
                     left_path: path(i, Side::Left),
                     right_path: path(i, Side::Right),
+                    inspectable: fileverge_engine::is_inspectable(record),
                 }
             })
             .collect();
@@ -227,6 +235,29 @@ pub async fn reveal_entry(
     blocking(move || tauri_plugin_opener::reveal_item_in_dir(path))
         .await?
         .map_err(|e| CommandError::System { message: e.to_string() })
+}
+
+/// Reads the two files of a differing result again and explains how they differ. Starting an
+/// inspection cancels the previous one, so only the result on screen is ever being read.
+/// `ticket` is chosen by the caller and identifies this inspection to `cancel_inspection`.
+#[tauri::command]
+pub async fn inspect_entry(
+    comparisons: State<'_, Comparisons>,
+    inspection: State<'_, CurrentInspection>,
+    id: String,
+    index: u32,
+    ticket: u32,
+) -> Result<Inspection, CommandError> {
+    let finished = finished(&comparisons, &id)?;
+    let cancel = inspection.replace(ticket);
+    blocking(move || fileverge_engine::inspect(&finished.report, index as usize, &cancel))
+        .await?
+        .map_err(|error| CommandError::Inspect { error })
+}
+
+#[tauri::command]
+pub fn cancel_inspection(inspection: State<'_, CurrentInspection>, ticket: u32) {
+    inspection.cancel(ticket);
 }
 
 #[tauri::command]

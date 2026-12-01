@@ -4,6 +4,7 @@ import type { CommandError } from "../bindings/CommandError";
 import type { CompareOptions } from "../bindings/CompareOptions";
 import type { ComparisonEvent } from "../bindings/ComparisonEvent";
 import type { ComparisonType } from "../bindings/ComparisonType";
+import type { Inspection } from "../bindings/Inspection";
 import type { ResultPage } from "../bindings/ResultPage";
 import type { ResultQuery } from "../bindings/ResultQuery";
 import type { Side } from "../bindings/Side";
@@ -52,6 +53,13 @@ export const queryResults = (id: string, query: ResultQuery, offset: number, lim
 /** Opens the system file manager with the entry selected. */
 export const revealEntry = (id: string, index: number, side: Side) =>
   call<null>("reveal_entry", { id, index, side });
+
+/** Reads a differing result's two files again and explains how they differ. */
+export const inspectEntry = (id: string, index: number, ticket: number) =>
+  call<Inspection>("inspect_entry", { id, index, ticket });
+
+/** Stops inspection `ticket` if it is still running; a newer inspection is left alone. */
+export const cancelInspection = (ticket: number) => call<null>("cancel_inspection", { ticket });
 
 export const copyText = (text: string) => call<null>("copy_text", { text });
 

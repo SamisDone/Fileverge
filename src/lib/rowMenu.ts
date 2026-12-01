@@ -4,6 +4,7 @@ import type { ResultRow } from "../bindings/ResultRow";
 import type { Side } from "../bindings/Side";
 
 interface Actions {
+  inspect: () => void;
   reveal: (side: Side) => void;
   copy: (text: string, what: string) => void;
 }
@@ -13,6 +14,12 @@ export async function showRowMenu(row: ResultRow, actions: Actions, at: { x: num
   const { leftPath, rightPath } = row;
   const menu = await Menu.new({
     items: [
+      {
+        text: "Compare contents",
+        enabled: row.inspectable,
+        action: actions.inspect,
+      },
+      { item: "Separator" },
       {
         text: "Show left in folder",
         enabled: leftPath !== null,

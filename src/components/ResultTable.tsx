@@ -57,6 +57,8 @@ interface Props {
   empty: ReactNode;
   /** Scrolls back to the top whenever this changes (a new query). */
   scrollKey: string;
+  /** Moves keyboard focus to the table whenever this increases. */
+  focusRequest: number;
 }
 
 /**
@@ -75,6 +77,7 @@ export function ResultTable({
   onMenu,
   empty,
   scrollKey,
+  focusRequest,
 }: Props) {
   const scroller = useRef<HTMLDivElement>(null);
   const [scrollTop, setScrollTop] = useState(0);
@@ -106,6 +109,10 @@ export function ResultTable({
   useEffect(() => {
     scroller.current?.scrollTo({ top: 0 });
   }, [scrollKey]);
+
+  useEffect(() => {
+    if (focusRequest > 0) scroller.current?.focus();
+  }, [focusRequest]);
 
   // Keep the cursor row in view when it moves by keyboard.
   useEffect(() => {

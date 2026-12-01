@@ -12,4 +12,8 @@ export type ResultRow = {
    */
   leftPath: string | null;
   rightPath: string | null;
+  /**
+   * Two files with differing content, which `inspect_entry` can explain.
+   */
+  inspectable: boolean;
 };

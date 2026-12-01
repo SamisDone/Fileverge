@@ -12,6 +12,7 @@ import { showRowMenu } from "../lib/rowMenu";
 import type { Finished } from "../lib/useComparison";
 import { useResultView } from "../lib/useResultView";
 import { DetailsPanel } from "./DetailsPanel";
+import { FileView } from "./FileView";
 import { FilterBar, statusesFor, type Filter } from "./FilterBar";
 import { ResultSummary } from "./ResultSummary";
 import { ResultTable, rowId } from "./ResultTable";
@@ -27,7 +28,10 @@ interface Props {
   active: boolean;
 }
 
-/** The results of one finished comparison. Mounted per comparison, so filters start fresh. */
+/**
+ * The results of one finished comparison. Mounted per comparison, so filters start fresh.
+ * Opening a differing file shows its contents over the results, which keep their state underneath.
+ */
 export function Results({ id, type, finished, active }: Props) {
   const [search, setSearch] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
@@ -54,6 +58,13 @@ export function Results({ id, type, finished, active }: Props) {
   const [detailsWidth, setDetailsWidth] = useState(DETAILS_WIDTH.initial);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const [tableFocus, setTableFocus] = useState(0);
+
+  // Comparing two files that differ goes straight to their contents, until the user leaves them.
+  const [opened, setOpened] = useState<ResultRow | null>(null);
+  const [leftAutoOpen, setLeftAutoOpen] = useState(false);
+  const firstRow = type === "file" && !leftAutoOpen ? view.rowAt(0) : undefined;
+  const inspecting = opened ?? (firstRow?.inspectable === true ? firstRow : null);
 
   // The cursor belongs to one query; the details panel keeps showing the last selected result.
   const position = cursor?.key === queryKey ? cursor.position : null;
@@ -78,8 +89,9 @@ export function Results({ id, type, finished, active }: Props) {
     };
   }, [message]);
 
+  const showingContents = inspecting !== null;
   useEffect(() => {
-    if (!active) return;
+    if (!active || showingContents) return;
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
         e.preventDefault();
@@ -91,13 +103,25 @@ export function Results({ id, type, finished, active }: Props) {
     return () => {
       window.removeEventListener("keydown", onKey);
     };
-  }, [active]);
+  }, [active, showingContents]);
 
   const moveCursor = (to: number) => {
     setCursor({ key: queryKey, position: to });
     const row = view.rowAt(to);
     if (row !== undefined) setSelected(row);
   };
+
+  /** Shows a differing file's contents, or the details of anything else. */
+  const open = (row: ResultRow) => {
+    if (row.inspectable) setOpened(row);
+    else setDetailsOpen(true);
+  };
+
+  const closeContents = useCallback(() => {
+    setOpened(null);
+    setLeftAutoOpen(true);
+    setTableFocus((n) => n + 1);
+  }, []);
 
   const reveal = useCallback(
     (row: ResultRow, side: Side) => {
@@ -130,6 +154,9 @@ export function Results({ id, type, finished, active }: Props) {
     showRowMenu(
       row,
       {
+        inspect: () => {
+          setOpened(row);
+        },
         reveal: (side) => {
           reveal(row, side);
         },
@@ -192,93 +219,114 @@ export function Results({ id, type, finished, active }: Props) {
 
   return (
     <>
-      <ResultSummary
-        type={type}
-        outcome={finished.outcome}
-        summary={finished.summary}
-        durationMs={finished.durationMs}
-      />
-      <FilterBar
-        search={search}
-        onSearch={setSearch}
-        filter={filter}
-        onFilter={setFilter}
-        counts={view.counts}
-        searchRef={searchRef}
-        actions={
-          <button
-            type="button"
-            aria-pressed={detailsOpen}
-            onClick={() => {
-              setDetailsOpen((open) => !open);
-            }}
-            className={`h-7 rounded border px-2.5 ${
-              detailsOpen ? "border-line-strong bg-sunken" : "border-line-strong bg-panel hover:bg-sunken"
-            }`}
-          >
-            Details
-          </button>
-        }
-      />
-      {view.error !== null && (
-        <div
-          role="alert"
-          className="flex items-center gap-3 border-b border-line bg-panel px-4 py-2 text-unable"
-        >
-          <span>Could not load results: {view.error}</span>
-          <button
-            type="button"
-            onClick={view.retry}
-            className="h-7 rounded border border-line-strong bg-panel px-2.5 text-text hover:bg-sunken"
-          >
-            Try again
-          </button>
-        </div>
-      )}
-
-      <div className="flex min-h-0 flex-1">
-        <div className="flex min-w-0 flex-1 flex-col">
-          <ResultTable
-            view={view}
-            sort={sort.key}
-            direction={sort.direction}
-            onSort={sortBy}
-            cursor={position}
-            onCursor={moveCursor}
-            onActivate={() => {
-              setDetailsOpen(true);
-            }}
-            onCopy={() => {
-              const row = position === null ? undefined : view.rowAt(position);
-              if (row === undefined) return;
-              if (row.leftPath !== null) copy(row.leftPath, "left path");
-              else if (row.rightPath !== null) copy(row.rightPath, "right path");
-            }}
-            onMenu={openMenu}
-            empty={empty}
-            scrollKey={queryKey}
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        {/* Hidden, not unmounted, so the table keeps its scroll position and selection. */}
+        <div className={`flex min-h-0 flex-1 flex-col ${showingContents ? "invisible" : ""}`}>
+          <ResultSummary
+            type={type}
+            outcome={finished.outcome}
+            summary={finished.summary}
+            durationMs={finished.durationMs}
           />
-        </div>
-        {detailsOpen && (
-          <>
-            <div
-              role="separator"
-              aria-orientation="vertical"
-              aria-label="Resize details"
-              onPointerDown={startResize}
-              className="w-1 shrink-0 cursor-col-resize border-l border-line bg-bg hover:bg-line-strong"
-            />
-            <div className="shrink-0" style={{ width: detailsWidth }}>
-              <DetailsPanel
-                row={shown}
-                onReveal={reveal}
-                onCopy={copy}
-                onClose={() => {
-                  setDetailsOpen(false);
+          <FilterBar
+            search={search}
+            onSearch={setSearch}
+            filter={filter}
+            onFilter={setFilter}
+            counts={view.counts}
+            searchRef={searchRef}
+            actions={
+              <button
+                type="button"
+                aria-pressed={detailsOpen}
+                onClick={() => {
+                  setDetailsOpen((open) => !open);
                 }}
+                className={`h-7 rounded border px-2.5 ${
+                  detailsOpen ? "border-line-strong bg-sunken" : "border-line-strong bg-panel hover:bg-sunken"
+                }`}
+              >
+                Details
+              </button>
+            }
+          />
+          {view.error !== null && (
+            <div
+              role="alert"
+              className="flex items-center gap-3 border-b border-line bg-panel px-4 py-2 text-unable"
+            >
+              <span>Could not load results: {view.error}</span>
+              <button
+                type="button"
+                onClick={view.retry}
+                className="h-7 rounded border border-line-strong bg-panel px-2.5 text-text hover:bg-sunken"
+              >
+                Try again
+              </button>
+            </div>
+          )}
+
+          <div className="flex min-h-0 flex-1">
+            <div className="flex min-w-0 flex-1 flex-col">
+              <ResultTable
+                view={view}
+                sort={sort.key}
+                direction={sort.direction}
+                onSort={sortBy}
+                cursor={position}
+                onCursor={moveCursor}
+                onActivate={() => {
+                  const row = position === null ? undefined : view.rowAt(position);
+                  if (row !== undefined) open(row);
+                }}
+                onCopy={() => {
+                  const row = position === null ? undefined : view.rowAt(position);
+                  if (row === undefined) return;
+                  if (row.leftPath !== null) copy(row.leftPath, "left path");
+                  else if (row.rightPath !== null) copy(row.rightPath, "right path");
+                }}
+                onMenu={openMenu}
+                empty={empty}
+                scrollKey={queryKey}
+                focusRequest={tableFocus}
               />
             </div>
-          </>
+            {detailsOpen && (
+              <>
+                <div
+                  role="separator"
+                  aria-orientation="vertical"
+                  aria-label="Resize details"
+                  onPointerDown={startResize}
+                  className="w-1 shrink-0 cursor-col-resize border-l border-line bg-bg hover:bg-line-strong"
+                />
+                <div className="shrink-0" style={{ width: detailsWidth }}>
+                  <DetailsPanel
+                    row={shown}
+                    onInspect={(row) => {
+                      setOpened(row);
+                    }}
+                    onReveal={reveal}
+                    onCopy={copy}
+                    onClose={() => {
+                      setDetailsOpen(false);
+                    }}
+                  />
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+        {inspecting !== null && (
+          <div className="absolute inset-0 flex flex-col bg-bg">
+            <FileView
+              key={inspecting.index}
+              comparisonId={id}
+              row={inspecting}
+              active={active}
+              onClose={closeContents}
+            />
+          </div>
         )}
       </div>
 

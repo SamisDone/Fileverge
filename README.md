@@ -3,9 +3,9 @@
 Compare two files or two folders and find out whether they really match. Fileverge is local-first and
 read-only: it never modifies, moves or deletes anything in the locations it compares.
 
-> Status: Phase 2 (comparison workspace). Compare two folders or files, then sort, search, filter and
-> inspect the results. Side-by-side text diffs (Phase 3), and reports, history and presets (Phase 4), are
-> not built yet. See [PRD.md](PRD.md) for the full product plan. Branding (name and logo) is pending
+> Status: Phase 3 (file inspection). Compare two folders or files, sort, search and filter the results,
+> and open any differing file to see a side-by-side text diff or a byte-level binary summary. Reports,
+> history and presets (Phase 4) are not built yet. See [PRD.md](PRD.md) for the full product plan. Branding (name and logo) is pending
 > review; the app icon is a neutral placeholder.
 
 ## Development
@@ -48,11 +48,15 @@ crates/engine     Comparison engine. No Tauri dependency; all comparison logic l
   compare.rs      Classifies pairs and verifies same-size files with a bounded pool of workers.
   summary.rs      Counts, always derived from the records.
   query.rs        Filters, searches and sorts a finished report into an index list for display.
+  inspect.rs      Explains one differing file pair on demand: text detection, line diff with changed
+                  segments, or the offset where binary contents part ways.
 src-tauri         Thin command layer: validation, a thread per comparison, throttled progress events
-                  over a channel, paged queries over results, "show in folder" and copy to clipboard.
+                  over a channel, paged queries over results, file inspection (one at a time, cancelled
+                  when the user moves on), "show in folder" and copy to clipboard.
                   Comparisons are kept in memory for now.
 src               React + Tailwind interface. Displays and coordinates; performs no comparison logic.
-                  The results table is virtualised and fetches only the pages it shows.
+                  The results table and the text diff are virtualised; the table fetches only the
+                  pages it shows.
 src/bindings      TypeScript types generated from Rust by ts-rs. Do not edit by hand.
 ```
 
@@ -66,6 +70,27 @@ A file is only ever **Identical** when both sides were read completely and hashe
 that is **Unable to compare** with a reason: permission denied, file in use, disappeared, changed during
 the comparison (size or modification time differs from the scan, before or after reading), unreadable
 parent folder, or the run was cancelled before the file was checked.
+
+### Inspecting a differing file
+
+Open a **Different** file pair (Enter, double-click, **Compare contents** in the details panel, or the
+context menu) to see how the two files differ. Comparing two individual files that differ opens this
+view straight away. Esc goes back to the results; Alt+Down and Alt+Up move between differences.
+
+- **Text is detected by content**, not by file extension: UTF-8 (with or without a byte order mark) and
+  UTF-16 with a byte order mark are shown as text. Anything containing a zero byte is binary. Other
+  encodings, such as Windows-1252, are not guessed at; they get the binary summary.
+- **Lines are compared without their line breaks**, so a file saved with CRLF does not show every line as
+  changed. Differences the lines cannot show (encoding, byte order mark, line breaks, the final line
+  break) are stated above the diff. A file that differs only in those says so.
+- **Changed lines** are paired side by side and the changed words inside them are marked. Lines that
+  share almost nothing are treated as rewritten and not marked word by word. Line alignment is given two
+  seconds; past that, the files are aligned more coarsely and the view says so.
+- **Binary files**, and files over 4 MB, get a byte-level summary: where the contents first differ, or
+  that one file is the other with more bytes appended, plus sizes, hashes and timestamps.
+- **Inspection reads the files again.** If either file's size or modification time no longer matches the
+  comparison, the view refuses to show it and asks for the comparison to be run again, so stored results
+  are never presented as the current state of the disk. Reading is cancelled when the user moves on.
 
 ### Decisions worth knowing
 
