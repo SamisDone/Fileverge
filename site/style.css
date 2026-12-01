@@ -108,6 +108,7 @@ h4 {
 }
 p {
   margin: 0 0 16px;
+  text-wrap: pretty;
 }
 
 code,
