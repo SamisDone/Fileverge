@@ -48,6 +48,16 @@
       "deb": {
         "section": "utils"
       }
+    },
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEUxOTNGQkI4M0JERUQwMzAKUldRdzBONDd1UHVUNGFFKzdnU0FJNUVTUU5YYVlGN1JuZ1huRUpLazFnQzMwKzQvcDhyc0tCcVoK",
+      "endpoints": ["https://github.com/SamisDone/Fileverge/releases/latest/download/latest.json"],
+      "windows": {
+        "installMode": "passive"
+      }
     }
   }
 }

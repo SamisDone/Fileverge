@@ -48,24 +48,35 @@ jobs:
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Updates are signed: createUpdaterArtifacts makes a build without the key fail.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: ${{ github.ref_name }}
           releaseName: Fileverge ${{ github.ref_name }}
-          releaseBody: See CHANGELOG.md for what changed. The installers are not code-signed yet.
+          releaseBody: >-
+            See CHANGELOG.md for what changed. The installers are not code-signed yet.
+            Fileverge 0.1.0 has no updater: install this version by hand once.
           releaseDraft: true
           args: --bundles ${{ matrix.bundles }}
 
       - name: Build only
         if: github.event_name == 'workflow_dispatch'
         run: pnpm tauri build --bundles ${{ matrix.bundles }}
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
       - if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: fileverge-${{ matrix.platform }}
           path: |
             target/release/bundle/nsis/*.exe
+            target/release/bundle/nsis/*.exe.sig
             target/release/bundle/deb/*.deb
+            target/release/bundle/deb/*.deb.sig
             target/release/bundle/appimage/*.AppImage
+            target/release/bundle/appimage/*.AppImage.sig
           if-no-files-found: error
 
   checksums:
