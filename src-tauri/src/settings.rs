@@ -50,6 +50,8 @@ pub struct Settings {
     pub history_limit: u32,
     /// Reports list identical files one by one, not just their number.
     pub report_identical_files: bool,
+    /// Whether to check for a new version at start; None until the user has been asked.
+    pub update_checks: Option<bool>,
 }
 
 impl Default for Settings {
@@ -62,6 +64,7 @@ impl Default for Settings {
             concurrency: 4,
             history_limit: 25,
             report_identical_files: true,
+            update_checks: None,
         }
     }
 }
@@ -90,6 +93,19 @@ mod tests {
         assert_eq!(stored.theme, Theme::Dark);
         assert_eq!(stored.exclusions.developer.len(), DEVELOPER_EXCLUSIONS.len());
         assert_eq!(stored.history_limit, 25);
+    }
+
+    #[test]
+    fn stores_from_before_updates_have_not_been_asked() {
+        let stored: Settings = serde_json::from_str(r#"{ "theme": "dark" }"#).unwrap();
+        assert_eq!(stored.update_checks, None);
+    }
+
+    #[test]
+    fn an_answer_about_updates_is_kept() {
+        let stored: Settings = serde_json::from_str(r#"{ "updateChecks": false }"#).unwrap();
+        assert_eq!(stored.update_checks, Some(false));
+        assert_eq!(Settings::default().update_checks, None);
     }
 
     #[test]

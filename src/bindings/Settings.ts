@@ -21,4 +21,8 @@ export type Settings = {
    * Reports list identical files one by one, not just their number.
    */
   reportIdenticalFiles: boolean;
+  /**
+   * Whether to check for a new version at start; None until the user has been asked.
+   */
+  updateChecks: boolean | null;
 };
