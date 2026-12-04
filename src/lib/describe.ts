@@ -89,6 +89,8 @@ export function describeError(error: unknown): string {
       return commandError.message;
     case "reportInsideComparedFolder":
       return `Choose a folder outside the ${side(commandError.side)} location. Saving the report there would change the folder being compared.`;
+    case "update":
+      return commandError.message;
     case "system":
       return commandError.message;
     case "internal":

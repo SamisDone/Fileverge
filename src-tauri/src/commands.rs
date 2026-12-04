@@ -46,6 +46,10 @@ pub enum CommandError {
     ReportInsideComparedFolder {
         side: Side,
     },
+    /// A new version could not be checked for or installed.
+    Update {
+        message: String,
+    },
     /// The operating system refused an action (opening a folder, using the clipboard, writing a file).
     System {
         message: String,
@@ -158,7 +162,7 @@ pub struct ResultPage {
     pub rows: Vec<ResultRow>,
 }
 
-async fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Result<T, CommandError> {
+pub(crate) async fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Result<T, CommandError> {
     tauri::async_runtime::spawn_blocking(work).await.map_err(|e| CommandError::Internal { message: e.to_string() })
 }
 

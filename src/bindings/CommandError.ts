@@ -11,5 +11,6 @@ export type CommandError =
   | { kind: "inspect"; error: InspectError }
   | { kind: "storage"; message: string }
   | { kind: "reportInsideComparedFolder"; side: Side }
+  | { kind: "update"; message: string }
   | { kind: "system"; message: string }
   | { kind: "internal"; message: string };

@@ -13,6 +13,7 @@ import type { ResultPage } from "../bindings/ResultPage";
 import type { ResultQuery } from "../bindings/ResultQuery";
 import type { Settings } from "../bindings/Settings";
 import type { Side } from "../bindings/Side";
+import type { UpdateInfo } from "../bindings/UpdateInfo";
 
 function isCommandError(value: unknown): value is CommandError {
   return typeof value === "object" && value !== null && "kind" in value && typeof value.kind === "string";
@@ -88,3 +89,16 @@ export const clearHistory = () => call<null>("clear_history", {});
 /** Writes a report of a finished comparison to a path the user chose. */
 export const exportReport = (id: string, format: ReportFormat, path: string) =>
   call<null>("export_report", { id, format, path });
+
+export const appVersion = () => call<string>("app_version", {});
+
+/**
+ * Asks GitHub whether a newer version exists. Goes online: call it only when the user has allowed
+ * checks or pressed Check now.
+ */
+export const checkForUpdate = () => call<UpdateInfo | null>("check_for_update", {});
+
+/** Installs the update found by the last check and restarts Fileverge. */
+export const installUpdate = () => call<null>("install_update", {});
+
+export const openReleasePage = (version: string) => call<null>("open_release_page", { version });

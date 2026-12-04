@@ -2,6 +2,7 @@ mod commands;
 mod comparisons;
 mod settings;
 mod store;
+mod updates;
 
 use tauri::Manager;
 
@@ -11,8 +12,11 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         // Used from Rust only; the web view is granted no clipboard permissions.
         .plugin(tauri_plugin_clipboard_manager::init())
+        // Used from Rust only, through the update commands; the web view is granted nothing.
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(comparisons::Comparisons::default())
         .manage(comparisons::CurrentInspection::default())
+        .manage(updates::PendingUpdate::default())
         .setup(|app| {
             // Without a data folder, comparisons still work; settings and history say why they cannot.
             let store = match app.path().app_data_dir() {
@@ -40,6 +44,10 @@ pub fn run() {
             commands::delete_history,
             commands::clear_history,
             commands::export_report,
+            updates::app_version,
+            updates::check_for_update,
+            updates::install_update,
+            updates::open_release_page,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Fileverge");
