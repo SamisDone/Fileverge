@@ -38,7 +38,7 @@ export function useUpdates(updateChecks: boolean | null) {
     } catch (error) {
       return describeError(error);
     }
-    if (installing.current) return null;
+    if (installing.current) return "An update is being installed. Fileverge restarts when it is done.";
     if (info === null) {
       setState({ kind: "none" });
       return "You have the latest version.";
