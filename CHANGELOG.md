@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.2.0 — 2026-12-04
+
+Fileverge can now tell you about new versions and install them, if you allow it.
+
+### Updates
+
+- The first time it starts, Fileverge asks whether it may check for a new version when it starts.
+  Nothing goes online until you answer yes, and the answer can be changed in Settings → Updates.
+- A check asks GitHub for one small file and sends nothing about you or your files. A check that
+  fails, for example offline, says nothing.
+- When a newer version exists, a notice offers it: see what's new, install and restart, or later.
+  Installing waits while a comparison runs, and every update's signature is verified first; one
+  that doesn't verify is never installed.
+- Settings → Updates shows the version and has Check now, which works whether or not automatic
+  checks are on.
+- Version 0.1.0 has no updater: install this version over it by hand once. Settings and history
+  are kept.
+
 ## 0.1.0 — 2026-12-01
 
 The first public version: compare two files or two folders and find out whether they really match.

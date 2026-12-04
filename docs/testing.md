@@ -86,6 +86,11 @@ These need hardware or setups CI does not have.
   within a second.
 - **Installers.** Install, start, compare, export both report formats, reopen from history, and
   uninstall, on Windows 10 and 11 (NSIS installer), Ubuntu 22.04 and 24.04 (`.deb` and AppImage).
+- **Updates.** With the previous release installed and update checks allowed, publish the new one.
+  Start the previous release: the notice offers the new version, and Install and restart installs
+  it in place and restarts, with settings and history kept. Do this on Windows, with the AppImage and
+  with the `.deb` (which asks for the system password). The interface itself is checked with a debug
+  build and a local `latest.json` (`FILEVERGE_UPDATE_ENDPOINT`, debug builds only).
 - **Themes and window sizes.** Light, dark and system themes; the smallest window (760 × 520) and a
   maximised one, on each screen.
 - **Keyboard only.** Choose locations, start, cancel, filter, open a file, export and return using

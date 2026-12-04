@@ -1,6 +1,6 @@
 [package]
 name = "fileverge"
-version = "0.1.0"
+version = "0.2.0"
 description = "Compare files and folders and verify copies"
 edition.workspace = true
 rust-version.workspace = true
