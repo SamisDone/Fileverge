@@ -15,6 +15,8 @@ interface Props {
   swap: () => void;
   /** A comparison is still running; another cannot start yet. */
   busy: boolean;
+  /** An update is being installed; Fileverge restarts when it is done. */
+  installing: boolean;
   error: string | null;
   preset: Preset;
   onPreset: (preset: Preset) => void;
@@ -31,6 +33,7 @@ export function NewComparison({
   setLocation,
   swap,
   busy,
+  installing,
   error,
   preset,
   onPreset,
@@ -107,11 +110,13 @@ export function NewComparison({
     };
   });
 
-  const message = busy
-    ? "A comparison is running. Cancel it or wait for it to finish before starting another."
-    : mismatch
-      ? "Choose two files or two folders. A file cannot be compared with a folder."
-      : error;
+  const message = installing
+    ? "Fileverge is installing an update and will restart."
+    : busy
+      ? "A comparison is running. Cancel it or wait for it to finish before starting another."
+      : mismatch
+        ? "Choose two files or two folders. A file cannot be compared with a folder."
+        : error;
 
   return (
     <main className="min-h-0 flex-1 overflow-auto px-4 pt-[8vh] pb-6">

@@ -10,6 +10,8 @@ import { StatusIcon, toneClass } from "./StatusIcon";
 interface Props {
   /** A comparison is running; saved ones cannot be opened or rerun until it ends. */
   busy: boolean;
+  /** An update is being installed; Fileverge restarts when it is done. */
+  installing: boolean;
   /** Comparisons kept, from Settings. */
   limit: number;
   onOpen: (info: ComparisonInfo) => void;
@@ -21,7 +23,7 @@ const buttonClass =
   "h-7 rounded border border-line-strong bg-panel px-2.5 hover:bg-sunken disabled:opacity-40";
 
 /** Previous comparisons (PRD §10, FR-11). Saved results are shown as saved, never as current. */
-export function History({ busy, limit, onOpen, onRerun, onSettings }: Props) {
+export function History({ busy, installing, limit, onOpen, onRerun, onSettings }: Props) {
   const [list, setList] = useState<HistoryList | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -99,7 +101,9 @@ export function History({ busy, limit, onOpen, onRerun, onSettings }: Props) {
         )}
         {busy && entries.length > 0 && (
           <p className="mt-3 text-muted">
-            A comparison is running. Saved comparisons can be opened when it finishes.
+            {installing
+              ? "Fileverge is installing an update and will restart."
+              : "A comparison is running. Saved comparisons can be opened when it finishes."}
           </p>
         )}
 

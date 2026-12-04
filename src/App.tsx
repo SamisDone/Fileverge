@@ -6,10 +6,12 @@ import { BrandMark } from "./components/BrandMark";
 import { History } from "./components/History";
 import { NewComparison } from "./components/NewComparison";
 import { SettingsScreen } from "./components/SettingsScreen";
+import { UpdateNotice } from "./components/UpdateNotice";
 import { Workspace } from "./components/Workspace";
 import { setupOf, useComparison, type Setup } from "./lib/useComparison";
 import { useLocations } from "./lib/useLocations";
 import { useSettings } from "./lib/useSettings";
+import { useUpdates } from "./lib/useUpdates";
 
 type Screen = "new" | "workspace" | "history" | "settings";
 
@@ -29,6 +31,8 @@ export function App() {
   }, []);
   const { run, start, show, cancel } = useComparison(onRejected);
   const running = run?.phase === "running";
+  const updates = useUpdates(settings?.updateChecks ?? null);
+  const installing = updates.state.kind === "installing";
   const chosenPreset = preset ?? settings?.defaultPreset ?? "general";
 
   const begin = useCallback(
@@ -126,6 +130,16 @@ export function App() {
           {tab("settings", "Settings", "Ctrl+,")}
         </nav>
       </header>
+      <UpdateNotice
+        state={updates.state}
+        ask={settings.updateChecks === null && screen === "new"}
+        comparing={running}
+        onAnswer={(allow) => {
+          update({ updateChecks: allow });
+        }}
+        onInstall={updates.install}
+        onLater={updates.later}
+      />
 
       {/* The workspace stays mounted while hidden, so its filters, selection and scroll survive. */}
       {run !== null && (
@@ -144,7 +158,8 @@ export function App() {
           right={right}
           setLocation={setLocation}
           swap={swap}
-          busy={running}
+          busy={running || installing}
+          installing={installing}
           error={startError}
           preset={chosenPreset}
           onPreset={setPreset}
@@ -170,7 +185,8 @@ export function App() {
       )}
       {screen === "history" && (
         <History
-          busy={running}
+          busy={running || installing}
+          installing={installing}
           limit={settings.historyLimit}
           onOpen={openSaved}
           onRerun={(info) => {
@@ -186,6 +202,7 @@ export function App() {
           settings={settings}
           problem={problem}
           onChange={update}
+          onCheckForUpdate={updates.checkNow}
           exclusionPreset={chosenPreset}
           focusExclusions={exclusionsRequest}
         />

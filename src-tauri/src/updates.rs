@@ -5,7 +5,7 @@ use std::sync::Mutex;
 
 use serde::Serialize;
 use tauri::{AppHandle, State};
-use tauri_plugin_updater::{Update, UpdaterExt};
+use tauri_plugin_updater::{Error, Update, UpdaterExt};
 use ts_rs::TS;
 
 use crate::commands::{CommandError, blocking};
@@ -45,6 +45,30 @@ fn update_error(error: impl ToString) -> CommandError {
     CommandError::Update { message: error.to_string() }
 }
 
+/// Why a check failed. Not reaching GitHub is the usual reason, and the updater's wording for it
+/// names the request.
+fn check_error(error: Error) -> CommandError {
+    match error {
+        Error::Reqwest(_) | Error::Network(_) => {
+            update_error("GitHub could not be reached. Check the internet connection and try again.")
+        }
+        other => update_error(other),
+    }
+}
+
+/// Why an install failed. A download whose signature doesn't check out is never installed, and
+/// the updater's wording for that is meant for developers.
+fn install_error(error: Error) -> CommandError {
+    match error {
+        Error::Minisign(_)
+        | Error::Base64(_)
+        | Error::SignatureUtf8(_)
+        | Error::SignedVersionMismatch { .. }
+        | Error::MissingSignedVersion => update_error("The download could not be verified, so nothing was installed."),
+        other => update_error(other),
+    }
+}
+
 #[tauri::command]
 pub fn app_version(app: AppHandle) -> String {
     app.package_info().version.to_string()
@@ -65,7 +89,7 @@ pub async fn check_for_update(
         let url = tauri::Url::parse(&endpoint).map_err(update_error)?;
         builder = builder.endpoints(vec![url]).map_err(update_error)?;
     }
-    let update = builder.build().map_err(update_error)?.check().await.map_err(update_error)?;
+    let update = builder.build().map_err(update_error)?.check().await.map_err(check_error)?;
     let info = update.as_ref().map(|u| UpdateInfo { version: u.version.clone(), notes: u.body.clone() });
     pending.set(update);
     Ok(info)
@@ -76,7 +100,7 @@ pub async fn check_for_update(
 #[tauri::command]
 pub async fn install_update(app: AppHandle, pending: State<'_, PendingUpdate>) -> Result<(), CommandError> {
     let update = pending.take().ok_or_else(|| update_error("There is no update to install. Check again."))?;
-    update.download_and_install(|_, _| {}, || {}).await.map_err(update_error)?;
+    update.download_and_install(|_, _| {}, || {}).await.map_err(install_error)?;
     app.restart()
 }
 
@@ -96,6 +120,38 @@ mod tests {
     #[test]
     fn the_release_page_is_the_tag_of_the_version() {
         assert_eq!(release_page("0.2.1"), "https://github.com/SamisDone/Fileverge/releases/tag/v0.2.1");
+    }
+
+    #[test]
+    fn a_download_that_fails_verification_says_so_plainly() {
+        for error in [Error::SignatureUtf8("x".into()), Error::MissingSignedVersion] {
+            let CommandError::Update { message } = install_error(error) else { panic!("not an update error") };
+            assert_eq!(message, "The download could not be verified, so nothing was installed.");
+        }
+    }
+
+    #[test]
+    fn other_install_failures_keep_their_reason() {
+        let CommandError::Update { message } = install_error(Error::DebInstallFailed) else {
+            panic!("not an update error")
+        };
+        assert_eq!(message, "Failed to install .deb package");
+    }
+
+    #[test]
+    fn a_check_that_cannot_reach_github_says_so_plainly() {
+        let CommandError::Update { message } = check_error(Error::Network("connection refused".into())) else {
+            panic!("not an update error")
+        };
+        assert_eq!(message, "GitHub could not be reached. Check the internet connection and try again.");
+    }
+
+    #[test]
+    fn other_check_failures_keep_their_reason() {
+        let CommandError::Update { message } = check_error(Error::ReleaseNotFound) else {
+            panic!("not an update error")
+        };
+        assert_eq!(message, "Could not fetch a valid release JSON from the remote");
     }
 
     #[test]

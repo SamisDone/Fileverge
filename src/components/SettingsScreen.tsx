@@ -3,6 +3,7 @@ import type { CasePolicy } from "../bindings/CasePolicy";
 import type { Preset } from "../bindings/Preset";
 import type { Settings } from "../bindings/Settings";
 import type { Theme } from "../bindings/Theme";
+import { appVersion } from "../lib/api";
 import { PRESET, PRESET_OPTIONS } from "../lib/describe";
 import { Choice } from "./Choice";
 
@@ -11,6 +12,8 @@ interface Props {
   /** Why settings could not be loaded or saved, if so. */
   problem: string | null;
   onChange: (patch: Partial<Settings>) => void;
+  /** Checks for a new version now; resolves with what to tell the user, or null when one was found. */
+  onCheckForUpdate: () => Promise<string | null>;
   /** Exclusion rules shown first, and scrolled to when `focusExclusions` increases. */
   exclusionPreset: Preset;
   focusExclusions: number;
@@ -49,7 +52,14 @@ const SHORTCUTS: [string, string][] = [
 const selectClass = "h-7 rounded border border-line-strong bg-panel px-1.5 text-text";
 
 /** Preferences (PRD FR-12). Every change is saved as soon as it is made. */
-export function SettingsScreen({ settings, problem, onChange, exclusionPreset, focusExclusions }: Props) {
+export function SettingsScreen({
+  settings,
+  problem,
+  onChange,
+  onCheckForUpdate,
+  exclusionPreset,
+  focusExclusions,
+}: Props) {
   const exclusionsRef = useRef<HTMLElement>(null);
   useEffect(() => {
     if (focusExclusions > 0) exclusionsRef.current?.scrollIntoView({ block: "start" });
@@ -184,6 +194,14 @@ export function SettingsScreen({ settings, problem, onChange, exclusionPreset, f
           </Row>
         </Section>
 
+        <Updates
+          updateChecks={settings.updateChecks}
+          onChange={(updateChecks) => {
+            onChange({ updateChecks });
+          }}
+          onCheck={onCheckForUpdate}
+        />
+
         <Section title="Keyboard shortcuts">
           <table className="w-full">
             <tbody>
@@ -200,6 +218,72 @@ export function SettingsScreen({ settings, problem, onChange, exclusionPreset, f
         </Section>
       </div>
     </main>
+  );
+}
+
+function Updates({
+  updateChecks,
+  onChange,
+  onCheck,
+}: {
+  updateChecks: boolean | null;
+  onChange: (updateChecks: boolean) => void;
+  onCheck: () => Promise<string | null>;
+}) {
+  const [version, setVersion] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [result, setResult] = useState<string | null>(null);
+
+  useEffect(() => {
+    appVersion().then(setVersion, () => undefined);
+  }, []);
+
+  const check = () => {
+    setChecking(true);
+    setResult(null);
+    void onCheck().then((message) => {
+      setChecking(false);
+      setResult(message ?? "A new version is available.");
+    });
+  };
+
+  return (
+    <Section title="Updates">
+      <Row
+        label="Automatic check"
+        hint="Asks GitHub for one small file. Nothing about you or your files is sent."
+        htmlFor="update-checks"
+      >
+        <label className="flex h-7 items-center gap-2">
+          <input
+            id="update-checks"
+            type="checkbox"
+            checked={updateChecks === true}
+            onChange={(e) => {
+              onChange(e.target.checked);
+            }}
+            className="h-4 w-4 accent-accent"
+          />
+          Check for updates when Fileverge starts
+        </label>
+      </Row>
+      <Row label="Version">
+        <div className="flex h-7 items-center gap-3">
+          <span className="tabular-nums">{version === null ? "Fileverge" : `Fileverge ${version}`}</span>
+          <button
+            type="button"
+            disabled={checking}
+            onClick={check}
+            className="h-7 shrink-0 rounded border border-line-strong bg-panel px-2.5 hover:bg-sunken disabled:opacity-40"
+          >
+            Check now
+          </button>
+          <span className="min-w-0 truncate text-muted" aria-live="polite">
+            {checking ? "Checking…" : result}
+          </span>
+        </div>
+      </Row>
+    </Section>
   );
 }
 
