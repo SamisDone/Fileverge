@@ -53,11 +53,21 @@ fn update_error(error: impl ToString) -> CommandError {
 /// names the request.
 fn check_error(error: Error) -> CommandError {
     match error {
+        // An answer that isn't update information: a Wi-Fi sign-in page, a missing release file, or a
+        // release without this platform.
+        Error::Reqwest(ref e) if e.is_decode() => unreadable_answer(),
+        Error::ReleaseNotFound | Error::TargetNotFound(_) | Error::TargetsNotFound(_) | Error::Serialization(_) => {
+            unreadable_answer()
+        }
         Error::Reqwest(_) | Error::Network(_) => {
             update_error("GitHub could not be reached. Check the internet connection and try again.")
         }
         other => update_error(other),
     }
+}
+
+fn unreadable_answer() -> CommandError {
+    update_error("Fileverge could not read the update information from GitHub. Try again later.")
 }
 
 /// Why an install failed. A download whose signature doesn't check out is never installed, and
@@ -165,11 +175,24 @@ mod tests {
     }
 
     #[test]
+    fn an_answer_that_is_not_update_information_says_so_plainly() {
+        // For example a Wi-Fi sign-in page served instead of latest.json.
+        let page = reqwest::Response::from(http::Response::new("<html>Sign in to the network</html>"));
+        let not_json = tauri::async_runtime::block_on(page.json::<serde_json::Value>()).unwrap_err();
+        for error in
+            [Error::Reqwest(not_json), Error::ReleaseNotFound, Error::TargetsNotFound(vec!["windows-x86_64".into()])]
+        {
+            let CommandError::Update { message } = check_error(error) else { panic!("not an update error") };
+            assert_eq!(message, "Fileverge could not read the update information from GitHub. Try again later.");
+        }
+    }
+
+    #[test]
     fn other_check_failures_keep_their_reason() {
-        let CommandError::Update { message } = check_error(Error::ReleaseNotFound) else {
+        let CommandError::Update { message } = check_error(Error::EmptyEndpoints) else {
             panic!("not an update error")
         };
-        assert_eq!(message, "Could not fetch a valid release JSON from the remote");
+        assert_eq!(message, "Updater does not have any endpoints set.");
     }
 
     #[test]
