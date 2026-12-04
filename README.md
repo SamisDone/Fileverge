@@ -177,7 +177,7 @@ The **[download page](https://fileverge.pages.dev)** offers the right file for y
    Get-FileHash .\Fileverge_0.2.0_x64-setup.exe
    ```
 
-3. Fileverge needs Microsoft Edge WebView2, which Windows 11 and up-to-date Windows 10 already have. If it's missing, the installer downloads it once. Fileverge itself goes online only to check for a new version, and only if you allow it.
+3. Fileverge needs Microsoft Edge WebView2, which Windows 11 and up-to-date Windows 10 already have. If it's missing, the installer downloads it once. Fileverge itself goes online only for updates: to check for a new version if you allow it, and to download one when you press Install.
 
 ### Linux (64-bit, glibc 2.35 or newer)
 

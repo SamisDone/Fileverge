@@ -54,9 +54,7 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: Fileverge ${{ github.ref_name }}
-          releaseBody: >-
-            See CHANGELOG.md for what changed. The installers are not code-signed yet.
-            Fileverge 0.1.0 has no updater: install this version by hand once.
+          releaseBody: See CHANGELOG.md for what changed. The installers are not code-signed yet.
           releaseDraft: true
           args: --bundles ${{ matrix.bundles }}
 

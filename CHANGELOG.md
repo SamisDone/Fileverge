@@ -7,7 +7,8 @@ Fileverge can now tell you about new versions and install them, if you allow it.
 ### Updates
 
 - The first time it starts, Fileverge asks whether it may check for a new version when it starts.
-  Nothing goes online until you answer yes, and the answer can be changed in Settings → Updates.
+  Nothing goes online until you answer yes or press Check now, and the answer can be changed in
+  Settings → Updates.
 - A check asks GitHub for one small file and sends nothing about you or your files. A check that
   fails, for example offline, says nothing.
 - When a newer version exists, a notice offers it: see what's new, install and restart, or later.
