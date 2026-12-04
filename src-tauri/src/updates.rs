@@ -2,6 +2,7 @@
 //! installing happen here, so the web view needs no network access or updater permission.
 
 use std::sync::Mutex;
+use std::time::Duration;
 
 use serde::Serialize;
 use tauri::{AppHandle, State};
@@ -11,6 +12,9 @@ use ts_rs::TS;
 use crate::commands::{CommandError, blocking};
 
 const RELEASES: &str = "https://github.com/SamisDone/Fileverge/releases";
+/// A connection, or a check or download that stops sending data, fails after this long, so the
+/// notice never stays on "Installing…" forever. A slow download that keeps moving is not cut off.
+const STALL_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// A newer version than the one running.
 #[derive(Debug, Serialize, TS)]
@@ -65,6 +69,9 @@ fn install_error(error: Error) -> CommandError {
         | Error::SignatureUtf8(_)
         | Error::SignedVersionMismatch { .. }
         | Error::MissingSignedVersion => update_error("The download could not be verified, so nothing was installed."),
+        Error::Reqwest(_) | Error::Network(_) => {
+            update_error("The download did not finish. Check the internet connection and try again.")
+        }
         other => update_error(other),
     }
 }
@@ -81,8 +88,11 @@ pub async fn check_for_update(
     app: AppHandle,
     pending: State<'_, PendingUpdate>,
 ) -> Result<Option<UpdateInfo>, CommandError> {
+    // Not `UpdaterBuilder::timeout`: it would also limit the whole download.
     #[allow(unused_mut)]
-    let mut builder = app.updater_builder();
+    let mut builder = app
+        .updater_builder()
+        .configure_client(|client| client.connect_timeout(STALL_TIMEOUT).read_timeout(STALL_TIMEOUT));
     // Debug builds only: test the flow against a local latest.json.
     #[cfg(debug_assertions)]
     if let Ok(endpoint) = std::env::var("FILEVERGE_UPDATE_ENDPOINT") {
@@ -128,6 +138,14 @@ mod tests {
             let CommandError::Update { message } = install_error(error) else { panic!("not an update error") };
             assert_eq!(message, "The download could not be verified, so nothing was installed.");
         }
+    }
+
+    #[test]
+    fn a_download_that_does_not_finish_says_so_plainly() {
+        let CommandError::Update { message } = install_error(Error::Network("timed out".into())) else {
+            panic!("not an update error")
+        };
+        assert_eq!(message, "The download did not finish. Check the internet connection and try again.");
     }
 
     #[test]

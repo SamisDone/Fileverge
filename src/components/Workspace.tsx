@@ -12,6 +12,8 @@ interface Props {
   run: Run;
   /** False while another screen is shown; the workspace keeps its state but ignores shortcuts. */
   active: boolean;
+  /** An update is being installed; Fileverge restarts when it is done. */
+  installing: boolean;
   onCancel: () => void;
   onCompareAgain: () => void;
 }
@@ -20,7 +22,7 @@ const buttonClass =
   "h-7 shrink-0 rounded border border-line-strong bg-panel px-3 hover:bg-sunken disabled:opacity-40";
 
 /** The comparison workspace (PRD §9.3): what is being compared, its progress, then its results. */
-export function Workspace({ run, active, onCancel, onCompareAgain }: Props) {
+export function Workspace({ run, active, installing, onCancel, onCompareAgain }: Props) {
   const running = run.phase === "running";
   const info = run.phase === "finished" ? run.info : null;
   const [message, setMessage] = useMessage();
@@ -109,8 +111,12 @@ export function Workspace({ run, active, onCancel, onCompareAgain }: Props) {
           <button
             type="button"
             onClick={onCompareAgain}
-            disabled={running}
-            title="Run this comparison again (F5)"
+            disabled={running || installing}
+            title={
+              installing
+                ? "Fileverge is installing an update and will restart."
+                : "Run this comparison again (F5)"
+            }
             className={buttonClass}
           >
             Compare again

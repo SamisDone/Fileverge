@@ -56,9 +56,10 @@ export function App() {
     [begin, setLocation],
   );
 
+  // Never while an update installs: Fileverge restarts when it is done.
   const compareAgain = useCallback(() => {
-    if (run?.phase === "finished") repeat(run);
-  }, [run, repeat]);
+    if (run?.phase === "finished" && !installing) repeat(run);
+  }, [run, repeat, installing]);
 
   const openSaved = useCallback(
     (info: ComparisonInfo) => {
@@ -146,6 +147,7 @@ export function App() {
         <Workspace
           run={run}
           active={screen === "workspace"}
+          installing={installing}
           onCancel={() => {
             void cancel();
           }}
