@@ -312,7 +312,7 @@
           <h3 id="install-windows">Windows</h3>
           <ol class="howto">
             <li>
-              Download the installer (<code data-name="exe">Fileverge_0.2.0_x64-setup.exe</code>) and open it.
+              Download the installer (<code data-name="exe">Fileverge_0.2.1_x64-setup.exe</code>) and open it.
             </li>
             <li>
               <p>
@@ -325,7 +325,7 @@
                 signed. To check that your download is the real one, compare its checksum with the one above.
                 In PowerShell:
               </p>
-              <pre><code>Get-FileHash .\<span data-name="exe">Fileverge_0.2.0_x64-setup.exe</span></code></pre>
+              <pre><code>Get-FileHash .\<span data-name="exe">Fileverge_0.2.1_x64-setup.exe</span></code></pre>
             </li>
             <li>Follow the installer. Fileverge installs for your account only.</li>
             <li>
@@ -346,8 +346,8 @@
 
           <h4>AppImage</h4>
           <p>Make it executable, then start it:</p>
-          <pre><code>chmod +x <span data-name="appimage">Fileverge_0.2.0_amd64.AppImage</span>
-./<span data-name="appimage">Fileverge_0.2.0_amd64.AppImage</span></code></pre>
+          <pre><code>chmod +x <span data-name="appimage">Fileverge_0.2.1_amd64.AppImage</span>
+./<span data-name="appimage">Fileverge_0.2.1_amd64.AppImage</span></code></pre>
           <p>
             If it doesn't start, your system is missing FUSE 2, which AppImages use. Install
             <code>libfuse2</code> on Ubuntu 22.04, or <code>libfuse2t64</code> on Ubuntu 24.04 and later.
@@ -358,7 +358,7 @@
             Install it with apt so the libraries it needs come with it, then open Fileverge from your app
             menu:
           </p>
-          <pre><code>sudo apt install ./<span data-name="deb">Fileverge_0.2.0_amd64.deb</span></code></pre>
+          <pre><code>sudo apt install ./<span data-name="deb">Fileverge_0.2.1_amd64.deb</span></code></pre>
           <p>
             To check a download first, run <code>sha256sum</code> on it and compare the result with the
             checksum above. Fileverge offers new versions itself if you allow it, or install the new

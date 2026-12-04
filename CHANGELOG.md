@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.1 — 2026-12-04
+
+Clearer messages around updates. This is also the first version 0.2.0 can install by itself.
+
+### Updates
+
+- When GitHub's answer isn't update information (for example a Wi-Fi sign-in page in its place),
+  Fileverge now says it could not read the update information, not that GitHub could not be reached.
+- Check now, pressed while an update is installing, says so instead of announcing a new version.
+
 ## 0.2.0 — 2026-12-04
 
 Fileverge can now tell you about new versions and install them, if you allow it.

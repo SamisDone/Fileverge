@@ -170,11 +170,11 @@ The **[download page](https://fileverge.pages.dev)** offers the right file for y
 
 ### Windows 10 and 11
 
-1. Download `Fileverge_0.2.0_x64-setup.exe` and open it. It installs for your account, without administrator rights.
+1. Download `Fileverge_0.2.1_x64-setup.exe` and open it. It installs for your account, without administrator rights.
 2. Windows may show **Windows protected your PC**. Click **More info**, then **Run anyway**. SmartScreen shows this for apps that aren't signed with a paid certificate and haven't been downloaded by many people yet, and Fileverge's installer isn't signed. To check your download, compare its checksum with the published one:
 
    ```powershell
-   Get-FileHash .\Fileverge_0.2.0_x64-setup.exe
+   Get-FileHash .\Fileverge_0.2.1_x64-setup.exe
    ```
 
 3. Fileverge needs Microsoft Edge WebView2, which Windows 11 and up-to-date Windows 10 already have. If it's missing, the installer downloads it once. Fileverge itself goes online only for updates: to check for a new version if you allow it, and to download one when you press Install.
@@ -185,16 +185,16 @@ Ubuntu 22.04, Debian 12, Fedora 36 and later.
 
 ```sh
 # Debian, Ubuntu and their relatives
-sudo apt install ./Fileverge_0.2.0_amd64.deb
+sudo apt install ./Fileverge_0.2.1_amd64.deb
 
 # Anywhere else
-chmod +x Fileverge_0.2.0_amd64.AppImage
-./Fileverge_0.2.0_amd64.AppImage
+chmod +x Fileverge_0.2.1_amd64.AppImage
+./Fileverge_0.2.1_amd64.AppImage
 ```
 
 If the AppImage doesn't start, install FUSE 2: `libfuse2` on Ubuntu 22.04, `libfuse2t64` on 24.04 and later. To check a download, run `sha256sum` on it and compare.
 
-Fileverge offers new versions itself if you allow update checks: it installs them in place and restarts. You can also install the new version over the old one. Either way, your settings and history are kept. Version 0.1.0 has no updater, so install 0.2.0 over it by hand once.
+Fileverge offers new versions itself if you allow update checks: it installs them in place and restarts. You can also install the new version over the old one. Either way, your settings and history are kept. Version 0.1.0 has no updater, so install the latest version over it by hand once.
 
 ## Keyboard shortcuts
 
