@@ -57,7 +57,8 @@
       "endpoints": ["https://github.com/SamisDone/Fileverge/releases/latest/download/latest.json"],
       "windows": {
         "installMode": "passive"
-      }
+      },
+      "requireSignedVersion": true
     }
   }
 }
